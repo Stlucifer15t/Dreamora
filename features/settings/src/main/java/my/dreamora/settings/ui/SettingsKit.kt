@@ -15,7 +15,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.isPressed
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -175,7 +176,7 @@ fun PremiumSettingsCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed = interactionSource.isPressed.value
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     AnimatedVisibility(
         visible = visible,
@@ -433,7 +434,7 @@ fun PremiumSettingsRow(
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed = interactionSource.isPressed.value
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     Row(
         modifier = modifier
@@ -510,7 +511,7 @@ fun PremiumSwitch(
     enabled: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed = interactionSource.isPressed.value
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     Switch(
         checked = checked,
@@ -532,7 +533,12 @@ fun PremiumSwitch(
                                 ),
                             )
                         } else {
-                            MaterialTheme.colorScheme.outline
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.outline,
+                                    MaterialTheme.colorScheme.outline,
+                                ),
+                            )
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -574,7 +580,7 @@ fun PremiumChip(
     modifier: Modifier = Modifier,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed = interactionSource.isPressed.value
+    val isPressed by interactionSource.collectIsPressedAsState()
 
     Box(
         modifier = modifier

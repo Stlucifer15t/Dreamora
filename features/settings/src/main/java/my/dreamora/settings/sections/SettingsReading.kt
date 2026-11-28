@@ -33,6 +33,7 @@ import my.dreamora.coreui.components.PillSlider
 import my.dreamora.coreui.theme.DreamoraSpacing
 import my.dreamora.settings.ReadingPreferences
 import androidx.compose.ui.text.font.FontWeight
+import my.dreamora.settings.ReadingPreferences.Companion.MAX_FONT_SIZE
 import my.dreamora.settings.ReadingPreferences.Companion.MAX_LINE_HEIGHT
 import my.dreamora.settings.ReadingPreferences.Companion.MIN_FONT_SIZE
 import my.dreamora.settings.ReadingPreferences.Companion.MIN_LINE_HEIGHT
