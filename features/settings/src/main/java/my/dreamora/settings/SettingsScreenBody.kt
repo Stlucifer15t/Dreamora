@@ -1,6 +1,5 @@
 package my.dreamora.settings
 
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.outlined.MenuBook
 import my.dreamora.settings.sections.SettingsLayout
 import my.dreamora.settings.sections.SettingsReading
@@ -57,7 +56,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
@@ -421,22 +419,13 @@ internal fun SettingsScreenBody(
         return
     }
 
-    // Premium hub: large plain title, search pill, then groups as a grid of cards.
+    // Premium hub: search pill, then groups as a grid of cards.
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .padding(top = DreamoraSpacing.xs),
     ) {
-        Text(
-            text = stringResource(id = R.string.title_settings),
-            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .padding(horizontal = DreamoraSpacing.screenH)
-                .padding(top = DreamoraSpacing.sm, bottom = DreamoraSpacing.xs),
-        )
-
         PremiumSearchField(
             query = searchQuery.value,
             onQueryChange = { searchQuery.value = it },
@@ -465,6 +454,7 @@ internal fun SettingsScreenBody(
                                 icon = spec.icon,
                                 accent = spec.group.accent(),
                                 summary = spec.summary,
+                                compact = true,
                                 onClick = { onOpenGroup(spec.group) },
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -483,6 +473,7 @@ internal fun SettingsScreenBody(
                 icon = aboutSpec.icon,
                 accent = aboutSpec.group.accent(),
                 summary = aboutSpec.summary,
+                expanded = false,
                 onClick = { onOpenGroup(aboutSpec.group) },
                 modifier = Modifier
                     .fillMaxWidth()

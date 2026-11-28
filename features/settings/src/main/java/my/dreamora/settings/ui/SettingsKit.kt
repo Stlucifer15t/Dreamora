@@ -172,6 +172,7 @@ fun PremiumSettingsCard(
     visible: Boolean = true,
     expanded: Boolean = true,
     showHeader: Boolean = true,
+    compact: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -217,7 +218,49 @@ fun PremiumSettingsCard(
             tonalElevation = if (isPressed) 0.dp else 1.dp,
         ) {
             Column {
-                if (showHeader) Row(
+                if (compact) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 132.dp)
+                            .padding(
+                                start = DreamoraSpacing.lg,
+                                end = DreamoraSpacing.lg,
+                                top = DreamoraSpacing.md,
+                                bottom = DreamoraSpacing.md,
+                            ),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PremiumGroupIcon(icon = icon, accent = accent)
+                            Spacer(Modifier.weight(1f))
+                            if (onClick != null) {
+                                PremiumCaret(isPressed = isPressed)
+                            }
+                        }
+                        Spacer(Modifier.height(DreamoraSpacing.sm))
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!summary.isNullOrBlank()) {
+                            Spacer(Modifier.height(DreamoraSpacing.xxs))
+                            Text(
+                                text = summary,
+                                style = DreamoraType.bookMeta,
+                                color = DreamoraTheme.colors.textMuted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                } else if (showHeader) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
@@ -253,7 +296,7 @@ fun PremiumSettingsCard(
                         PremiumCaret(isPressed = isPressed)
                     }
                 }
-                if (expanded) {
+                if (expanded && !compact) {
                     if (showHeader) Box(
                         Modifier
                             .padding(horizontal = DreamoraSpacing.lg)
