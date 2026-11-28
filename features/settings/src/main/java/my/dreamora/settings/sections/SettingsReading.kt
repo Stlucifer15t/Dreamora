@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.weight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.BlurOn
@@ -34,7 +33,6 @@ import my.dreamora.coreui.components.PillSlider
 import my.dreamora.coreui.theme.DreamoraSpacing
 import my.dreamora.settings.ReadingPreferences
 import androidx.compose.ui.text.font.FontWeight
-import my.dreamora.settings.ReadingPreferences.Companion.MAX_FONT_SIZE
 import my.dreamora.settings.ReadingPreferences.Companion.MAX_LINE_HEIGHT
 import my.dreamora.settings.ReadingPreferences.Companion.MIN_FONT_SIZE
 import my.dreamora.settings.ReadingPreferences.Companion.MIN_LINE_HEIGHT
@@ -44,7 +42,6 @@ import my.dreamora.settings.ui.PremiumSectionHeader
 import my.dreamora.settings.ui.PremiumSectionTitle
 import my.dreamora.settings.ui.PremiumSettingsRow
 import my.dreamora.coreui.theme.textPadding
-import androidx.compose.ui.text.font.FontWeight
 
 /**
  * The reader's settings, reachable without opening a book.

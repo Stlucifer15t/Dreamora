@@ -503,6 +503,7 @@ internal fun SettingsLlmBatchOptions(
 
     val batchPresets  = listOf(20, 40, 60, 80, 100, 120)
     val tokensPresets = listOf(0, 1024, 2048, 4096, 8192, 16384, 32768)
+    val autoLabel = stringResource(R.string.llm_tokens_auto)
 
     Column {
         HorizontalDivider(modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp))
@@ -531,8 +532,8 @@ internal fun SettingsLlmBatchOptions(
                 raw.toIntOrNull()?.coerceAtLeast(0)?.let(onMaxTokensChange)
             },
             label = stringResource(R.string.llm_max_output_tokens_label),
-            presets = tokensPresets.map { if (it == 0) stringResource(R.string.llm_tokens_auto) else it.toString() },
-            onPresetClick = { tokensText = it; onMaxTokensChange(if (it == stringResource(R.string.llm_tokens_auto)) 0 else it.toInt()); focusManager.clearFocus() },
+            presets = tokensPresets.map { if (it == 0) autoLabel else it.toString() },
+            onPresetClick = { tokensText = it; onMaxTokensChange(if (it == autoLabel) 0 else it.toInt()); focusManager.clearFocus() },
             textFieldColors = textFieldColors,
             focusManager = focusManager,
         )
@@ -563,7 +564,6 @@ private fun NumericFieldRow(
                 OutlinedTextField(
                     value         = value,
                     onValueChange = { raw ->
-                        value = raw
                         onValueChange(raw)
                     },
                     label           = { Text(label, color = MaterialTheme.colorScheme.onSurface) },

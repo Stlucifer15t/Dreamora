@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.isPressed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,7 +106,8 @@ data class SettingsGroupSpec(
 private val PremiumCardShape = RoundedCornerShape(DreamoraRadius.xxl)
 
 /** Hairline used for card borders and row separators. */
-private val PremiumBorder = BorderStroke(1.dp, DreamoraTheme.colors.hairline)
+@Composable
+private fun premiumBorder(): BorderStroke = BorderStroke(1.dp, DreamoraTheme.colors.hairline)
 
 /** The row's single note of colour — derived from the group name, rotated through the scheme. */
 @Composable
@@ -208,7 +210,7 @@ fun PremiumSettingsCard(
                             color = MaterialTheme.colorScheme.surfaceContainer,
                             shape = PremiumCardShape,
                         )
-                        .border(PremiumBorder, PremiumCardShape)
+                        .border(premiumBorder(), PremiumCardShape)
                 ),
             color = MaterialTheme.colorScheme.surfaceContainer,
             tonalElevation = if (isPressed) 0.dp else 1.dp,
@@ -515,7 +517,7 @@ fun PremiumSwitch(
         onCheckedChange = onCheckedChange,
         enabled = enabled,
         modifier = modifier
-            .then(if (enabled) Modifier.clickable(interactionSource = interactionSource, indication = null) else Modifier),
+            .then(if (enabled) Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = {}) else Modifier),
         thumbContent = {
             Box(
                 modifier = Modifier
@@ -586,7 +588,7 @@ fun PremiumChip(
                 if (selected) accent else MaterialTheme.colorScheme.surfaceContainerHighest,
             )
             .border(
-                if (selected) BorderStroke(1.dp, accent) else PremiumBorder,
+                if (selected) BorderStroke(1.dp, accent) else premiumBorder(),
                 RoundedCornerShape(DreamoraRadius.pill),
             ),
         contentAlignment = Alignment.Center,

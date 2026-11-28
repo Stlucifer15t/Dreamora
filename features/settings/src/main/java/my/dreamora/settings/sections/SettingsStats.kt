@@ -134,6 +134,7 @@ internal fun SettingsStats(stats: ReadingStats) {
     }
 }
 
+@Composable
 internal fun watchTimeLabel(minutes: Long): String = when {
     minutes < 0L -> "…"
     minutes < 60L -> stringResource(R.string.stats_minute, minutes.toInt())
