@@ -5,11 +5,9 @@ import my.dreamora.settings.sections.SettingsLayout
 import my.dreamora.settings.sections.SettingsReading
 import my.dreamora.settings.sections.SettingsStats
 import my.dreamora.settings.ui.PremiumSearchField
-import my.dreamora.settings.ui.PremiumSectionHeader
 import my.dreamora.settings.ui.PremiumSettingsCard
-import my.dreamora.settings.ui.accent
-import my.dreamora.settings.ui.hint
-import my.dreamora.settings.ui.label
+import my.dreamora.settings.ui.SettingsDivider
+import my.dreamora.settings.ui.SettingsTabRow
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Palette
@@ -24,13 +22,11 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.runtime.saveable.rememberSaveable
 import my.dreamora.coreui.components.DreamoraEmptyState
 import my.dreamora.coreui.theme.DreamoraSpacing
-import my.dreamora.coreui.theme.DreamoraTheme
 import my.dreamora.settings.ui.SettingsGroup
 import my.dreamora.settings.ui.SettingsGroupSpec
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -47,9 +42,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -81,6 +78,43 @@ import my.dreamora.settings.sections.SettingsSources
 import my.dreamora.settings.sections.SettingsSupport
 import my.dreamora.settings.sections.SettingsAbout
 
+/**
+ * One tab of the settings screen. Tabs keep the groups NoveLA has always had —
+ * they only decide which sections are visible at once, so no setting moves and
+ * the group screens (opened from deep links) keep working unchanged.
+ */
+private data class SettingsTab(
+    val labelRes: Int,
+    val groups: Set<SettingsGroup>,
+)
+
+private val settingsTabs = listOf(
+    SettingsTab(
+        labelRes = my.dreamora.strings.R.string.settings_group_general,
+        groups = setOf(SettingsGroup.Appearance, SettingsGroup.Stats),
+    ),
+    SettingsTab(
+        labelRes = my.dreamora.strings.R.string.settings_group_reading,
+        groups = setOf(SettingsGroup.Reading, SettingsGroup.Layout),
+    ),
+    SettingsTab(
+        labelRes = my.dreamora.strings.R.string.settings_group_library,
+        groups = setOf(SettingsGroup.Library, SettingsGroup.Sources),
+    ),
+    SettingsTab(
+        labelRes = my.dreamora.strings.R.string.settings_group_data,
+        groups = setOf(SettingsGroup.Storage, SettingsGroup.Backup),
+    ),
+    SettingsTab(
+        labelRes = my.dreamora.strings.R.string.settings_group_translation,
+        groups = setOf(SettingsGroup.Translation, SettingsGroup.Network),
+    ),
+    SettingsTab(
+        labelRes = my.dreamora.strings.R.string.settings_group_about,
+        groups = setOf(SettingsGroup.Support),
+    ),
+)
+
 @Composable
 internal fun SettingsScreenBody(
     state: SettingsScreenState,
@@ -111,7 +145,7 @@ internal fun SettingsScreenBody(
     onActiveSystemPromptChange: (String) -> Unit,
     onPromptUseEnglishLocaleChange: (Boolean) -> Unit,
     onSavePreset: (name: String, prompt: String) -> Unit,
-    onDeletePreset: (name: String) -> Unit,
+    onDeletePreset: (String) -> Unit,
     onLlmBatchSizeChange: (Int) -> Unit,
     onLlmMaxOutputTokensChange: (Int) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
@@ -148,15 +182,16 @@ internal fun SettingsScreenBody(
 
     val showNovelPromptsDialog = remember { mutableStateOf(false) }
     val searchQuery = rememberSaveable { mutableStateOf("") }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     val currentLanguageObj = remember(state.currentLanguage.value) {
         AppLanguageProvider.fromCode(state.currentLanguage.value)
             ?: AppLanguageProvider.supportedLanguages.first()
     }
 
-    fun matches(spec: SettingsGroupSpec): Boolean {
+    fun matchesText(spec: SettingsGroupSpec): Boolean {
         val q = searchQuery.value.trim().lowercase()
-        if (expanded || q.isEmpty()) return true
+        if (q.isEmpty()) return true
         return spec.title.lowercase().contains(q) ||
             spec.summary.lowercase().contains(q) ||
             spec.keywords.any { it.isNotBlank() && (it.contains(q) || q.contains(it)) }
@@ -176,7 +211,7 @@ internal fun SettingsScreenBody(
                     onAppThemeChange = onAppThemeSelected,
                     onDarkModeChange = onDarkModeSelected,
                 )
-                HorizontalDivider(color = DreamoraTheme.colors.hairline)
+                SettingsDivider()
                 SettingsLanguage(
                     currentLanguage = currentLanguageObj,
                     onLanguageChange = onLanguageChange,
@@ -229,7 +264,7 @@ internal fun SettingsScreenBody(
             ),
             content = {
                 LibraryAutoUpdate(state = state.libraryAutoUpdate)
-                HorizontalDivider(color = DreamoraTheme.colors.hairline)
+                SettingsDivider()
                 AppUpdates(
                     state = state.updateAppSetting,
                     onCheckForUpdatesManual = onCheckForUpdatesManual,
@@ -346,7 +381,7 @@ internal fun SettingsScreenBody(
                     novelPromptCount = state.translationNovelPrompts.value.size,
                     onNovelPromptsClick = { showNovelPromptsDialog.value = true },
                 )
-                HorizontalDivider(color = DreamoraTheme.colors.hairline)
+                SettingsDivider()
                 SettingsRegexCleanup(onNavigateToRegexCleanup = onNavigateToRegexCleanup)
             },
         ),
@@ -378,38 +413,33 @@ internal fun SettingsScreenBody(
             keywords = listOf("support", "about", "donate", "telegram", "github", "credits", "version", "logs"),
             content = {
                 SettingsSupport(onExportLogs = onExportLogs)
-                HorizontalDivider(color = DreamoraTheme.colors.hairline)
+                SettingsDivider()
                 SettingsAbout(appVersion = state.appVersion)
             },
         ),
     )
 
-    val visibleSpecs = remember(specs, searchQuery.value, expanded) {
-        specs.filter { (groups == null || it.group in groups) && matches(it) }
+    val searching = searchQuery.value.isNotBlank()
+    val visibleSpecs = remember(specs, searchQuery.value, expanded, selectedTab) {
+        specs.filter { spec ->
+            val inScope = expanded || searching || spec.group in settingsTabs[selectedTab].groups
+            inScope && matchesText(spec)
+        }
     }
 
     if (expanded) {
+        // A single group, opened as its own screen (deep link / SettingsGroupActivity).
         Column(
             modifier = modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(top = DreamoraSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
         ) {
             visibleSpecs.forEach { spec ->
-                PremiumSectionHeader(
-                    icon = spec.icon,
-                    title = spec.title,
-                    summary = spec.summary,
-                    accent = spec.group.accent(),
-                )
                 PremiumSettingsCard(
                     title = spec.title,
                     icon = spec.icon,
-                    accent = spec.group.accent(),
-                    summary = null,
-                    expanded = true,
-                    showHeader = false,
                 ) {
                     spec.content()
                 }
@@ -419,67 +449,38 @@ internal fun SettingsScreenBody(
         return
     }
 
-    // Premium hub: search pill, then groups as a grid of cards.
+    // Tabbed hub: a chip tab strip, the search field, then the tab's sections as cards.
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(top = DreamoraSpacing.xs),
     ) {
+        SettingsTabRow(
+            tabs = settingsTabs.map { stringResource(id = it.labelRes) },
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+        )
+
         PremiumSearchField(
             query = searchQuery.value,
             onQueryChange = { searchQuery.value = it },
             onClear = { searchQuery.value = "" },
         )
 
-        val menuSpecs = visibleSpecs.filter { it.group != SettingsGroup.Support }
-        val aboutSpec = visibleSpecs.firstOrNull { it.group == SettingsGroup.Support }
-
-        if (menuSpecs.isNotEmpty()) {
-            // Grid of group cards: 2 columns when there's enough width, 1 otherwise.
-            val columns = if (menuSpecs.size > 3) 2 else 1
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = DreamoraSpacing.screenH, vertical = DreamoraSpacing.xs),
-            ) {
-                menuSpecs.chunked(columns).forEach { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
-                    ) {
-                        row.forEach { spec ->
-                            PremiumSettingsCard(
-                                title = spec.title,
-                                icon = spec.icon,
-                                accent = spec.group.accent(),
-                                summary = spec.summary,
-                                compact = true,
-                                onClick = { onOpenGroup(spec.group) },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                // Expanded content not shown in hub grid; tapping opens group screen.
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(DreamoraSpacing.xs))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = DreamoraSpacing.screenH),
+            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
+        ) {
+            visibleSpecs.forEach { spec ->
+                PremiumSettingsCard(
+                    title = spec.title,
+                    icon = spec.icon,
+                ) {
+                    spec.content()
                 }
-            }
-        }
-
-        if (aboutSpec != null) {
-            PremiumSettingsCard(
-                title = aboutSpec.title,
-                icon = aboutSpec.icon,
-                accent = aboutSpec.group.accent(),
-                summary = aboutSpec.summary,
-                expanded = false,
-                onClick = { onOpenGroup(aboutSpec.group) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = DreamoraSpacing.screenH, vertical = DreamoraSpacing.xs),
-            ) {
-                // About content shown in its own screen.
             }
         }
 

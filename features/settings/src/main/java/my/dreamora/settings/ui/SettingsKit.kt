@@ -1,22 +1,8 @@
 package my.dreamora.settings.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,53 +10,59 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import my.dreamora.coreui.theme.DreamoraMotion
 import my.dreamora.coreui.theme.DreamoraRadius
 import my.dreamora.coreui.theme.DreamoraSpacing
-import my.dreamora.coreui.theme.DreamoraTheme
-import my.dreamora.coreui.theme.DreamoraType
 
 /**
- * Premium Settings design vocabulary.
+ * Settings design vocabulary — the "native console" look.
  *
- * Design principles:
- *   • Every card carries a 1dp hairline border + subtle tonal elevation — never flat.
- *   • Section headers carry a colored left accent (the group's hue) + an underline.
- *   • Icons live in tinted surfaces; color appears exactly once per row.
- *   • Switches use gradient thumbs so state is readable without track color.
- *   • Chips carry borders; selected chips fill with accent + white text.
- *   • Typography uses the editorial scale: section titles are semibold, body is medium.
- *   • Whitespace is generous: sections breathe, rows have vertical rhythm.
+ * Design principles (deliberately plain, so the screen reads like a shipped
+ * Android settings page rather than a themed concept board):
+ *   • Section headers are a small rounded-square icon tile in `primaryContainer`
+ *     plus a semibold title. No accent bars, no underlines, no summaries-as-decoration.
+ *   • Cards are borderless `surfaceContainer` surfaces; rows inside carry their own
+ *     [my.dreamora.coreui.theme.textPadding] and are separated by full-width
+ *     hairline dividers at half opacity.
+ *   • Icons are plain 24dp glyphs; they never sit in tinted chips.
+ *   • Selection is colour-only: chips fill with `primaryContainer`, switches use the
+ *     standard M3 track, dropdown values render in `primary`.
+ *   • Every interaction answers with a long-press haptic, matching the system console.
  */
 
 enum class SettingsGroup {
@@ -103,64 +95,77 @@ data class SettingsGroupSpec(
     val content: @Composable () -> Unit,
 )
 
-/** Premium card shape: softer than stock M3. */
-private val PremiumCardShape = RoundedCornerShape(DreamoraRadius.xxl)
+/** Card corner radius — the one shape the settings vocabulary uses everywhere. */
+private val SettingsCardShape = RoundedCornerShape(16.dp)
 
-/** Hairline used for card borders and row separators. */
-@Composable
-private fun premiumBorder(): BorderStroke = BorderStroke(1.dp, DreamoraTheme.colors.hairline)
+/** Tile + chip corner radius. */
+private val SettingsTileShape = RoundedCornerShape(DreamoraRadius.md)
 
-/** The row's single note of colour — derived from the group name, rotated through the scheme. */
+/**
+ * Kept for call-site compatibility; the console look no longer rotates a hue per
+ * group, so this simply resolves to the theme primary.
+ */
 @Composable
-fun SettingsGroup.accent(): Color {
-    val scheme = MaterialTheme.colorScheme
-    val palette = listOf(scheme.primary, scheme.tertiary, scheme.secondary, scheme.error)
-    val index = (name.hashCode() and Int.MAX_VALUE) % palette.size
-    return palette[index]
-}
+fun SettingsGroup.accent(): Color = MaterialTheme.colorScheme.primary
 
-/** Gradient accent used behind hero titles and active chips. */
+/**
+ * Section header: a 36dp rounded-square `primaryContainer` tile with the section
+ * icon, then the title. [summary] renders as one muted line under the title when
+ * given. [accent] is accepted for call-site compatibility and ignored.
+ */
 @Composable
-private fun SettingsGroup.accentGradient(): Brush {
-    val scheme = MaterialTheme.colorScheme
-    val c = accent()
-    return Brush.linearGradient(
-        colors = listOf(
-            c.copy(alpha = if (DreamoraTheme.colors.isLight) 0.12f else 0.20f),
-            Color.Transparent,
-        ),
-    )
-}
-
-/** The tinted circle behind a group icon — premium version with subtle border. */
-@Composable
-private fun PremiumGroupIcon(icon: ImageVector, accent: Color) {
-    Box(
-        modifier = Modifier
-            .size(42.dp)
-            .clip(CircleShape)
-            .background(
-                accent.copy(alpha = if (DreamoraTheme.colors.isLight) 0.10f else 0.16f),
-            )
-            .border(
-                width = 1.dp,
-                color = accent.copy(alpha = if (DreamoraTheme.colors.isLight) 0.25f else 0.35f),
-                shape = CircleShape,
-            ),
-        contentAlignment = Alignment.Center,
+fun PremiumSectionHeader(
+    icon: ImageVector,
+    title: String,
+    summary: String?,
+    accent: Color = MaterialTheme.colorScheme.primary,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = DreamoraSpacing.lg, vertical = DreamoraSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(22.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, SettingsTileShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (!summary.isNullOrBlank()) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
 /**
- * Premium group card for the hub (tappable row) and expanded group screens.
- * Carries a hairline border + tonal elevation. The icon circle has a subtle border.
+ * Settings card: a borderless `surfaceContainer` surface with a 16dp radius.
+ * Content is placed directly inside — section rows bring their own
+ * [my.dreamora.coreui.theme.textPadding], so the card must not add more.
+ *
+ * [title]/[icon]/[accent]/[summary]/[showHeader]/[compact] are accepted for
+ * call-site compatibility; the console look renders content only.
  */
 @Composable
 fun PremiumSettingsCard(
@@ -176,295 +181,33 @@ fun PremiumSettingsCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(tween(DreamoraMotion.STANDARD)) + expandVertically(
-            animationSpec = tween(DreamoraMotion.EMPHASIZED, easing = DreamoraMotion.EnterEasing),
-            expandFrom = Alignment.Top,
+    if (!visible) return
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = SettingsCardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ),
-        exit = fadeOut(tween(DreamoraMotion.INSTANT)) + shrinkVertically(
-            animationSpec = tween(DreamoraMotion.STANDARD, easing = DreamoraMotion.ExitEasing),
-        ),
-        modifier = modifier,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = DreamoraSpacing.screenH,
-                    vertical = DreamoraSpacing.xs,
-                )
-                .then(
-                    if (onClick != null)
-                        Modifier.clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = onClick,
-                        )
-                    else Modifier,
-                )
-                .then(
-                    Modifier
-                        .background(
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = PremiumCardShape,
-                        )
-                        .border(premiumBorder(), PremiumCardShape)
-                ),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = if (isPressed) 0.dp else 1.dp,
-        ) {
-            Column {
-                if (compact) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .defaultMinSize(minHeight = 132.dp)
-                            .padding(
-                                start = DreamoraSpacing.lg,
-                                end = DreamoraSpacing.lg,
-                                top = DreamoraSpacing.md,
-                                bottom = DreamoraSpacing.md,
-                            ),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            PremiumGroupIcon(icon = icon, accent = accent)
-                            Spacer(Modifier.weight(1f))
-                            if (onClick != null) {
-                                PremiumCaret(isPressed = isPressed)
-                            }
-                        }
-                        Spacer(Modifier.height(DreamoraSpacing.sm))
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (!summary.isNullOrBlank()) {
-                            Spacer(Modifier.height(DreamoraSpacing.xxs))
-                            Text(
-                                text = summary,
-                                style = DreamoraType.bookMeta,
-                                color = DreamoraTheme.colors.textMuted,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                } else if (showHeader) Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = DreamoraSpacing.lg,
-                            end = DreamoraSpacing.lg,
-                            top = DreamoraSpacing.md,
-                            bottom = DreamoraSpacing.sm,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PremiumGroupIcon(icon = icon, accent = accent)
-                    Spacer(Modifier.width(DreamoraSpacing.md))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.SemiBold,
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (!summary.isNullOrBlank()) {
-                            Text(
-                                text = summary,
-                                style = DreamoraType.bookMeta,
-                                color = DreamoraTheme.colors.textMuted,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    if (onClick != null) {
-                        PremiumCaret(isPressed = isPressed)
-                    }
-                }
-                if (expanded && !compact) {
-                    if (showHeader) Box(
-                        Modifier
-                            .padding(horizontal = DreamoraSpacing.lg)
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(DreamoraTheme.colors.hairline),
-                    )
-                    if (!showHeader) Spacer(Modifier.height(DreamoraSpacing.sm))
-                    content()
-                    Spacer(Modifier.height(DreamoraSpacing.sm))
-                }
-            }
-        }
+        Column(content = content)
     }
 }
 
-/** Trailing chevron with pressed-state tint. */
+/** Trailing chevron for rows that navigate. */
 @Composable
-private fun PremiumCaret(isPressed: Boolean = false) {
+fun PremiumCaret(isPressed: Boolean = false) {
     Icon(
         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
         contentDescription = null,
-        tint = if (isPressed) MaterialTheme.colorScheme.primary else DreamoraTheme.colors.textMuted,
+        tint = if (isPressed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(22.dp),
     )
 }
 
 /**
- * Premium section header: a colored left accent bar + title + optional summary.
- * Used at the top of every settings group screen and inside group cards.
- */
-@Composable
-fun PremiumSectionHeader(
-    icon: ImageVector,
-    title: String,
-    summary: String?,
-    accent: Color = MaterialTheme.colorScheme.primary,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = DreamoraSpacing.screenH)
-            .padding(top = DreamoraSpacing.sm, bottom = DreamoraSpacing.md),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(4.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(accent, accent.copy(alpha = 0f)),
-                        ),
-                    ),
-            )
-            Spacer(Modifier.width(DreamoraSpacing.sm))
-            PremiumGroupIcon(icon = icon, accent = accent)
-            Spacer(Modifier.width(DreamoraSpacing.md))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!summary.isNullOrBlank()) {
-                    Spacer(Modifier.height(DreamoraSpacing.xxs))
-                    Text(
-                        text = summary,
-                        style = DreamoraType.bookMeta,
-                        color = DreamoraTheme.colors.textMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(DreamoraTheme.colors.hairline)
-                .padding(top = DreamoraSpacing.md),
-        )
-    }
-}
-
-/**
- * Premium search field: an outlined pill with a subtle border, always visible.
- */
-@Composable
-fun PremiumSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClear: () -> Unit,
-    modifier: Modifier = Modifier,
-    placeholder: String? = null,
-) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = DreamoraSpacing.screenH, vertical = DreamoraSpacing.xs),
-        shape = RoundedCornerShape(DreamoraRadius.pill),
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        tonalElevation = 0.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(start = DreamoraSpacing.md, end = DreamoraSpacing.xs)
-                .border(
-                    BorderStroke(1.dp, DreamoraTheme.colors.hairline),
-                    RoundedCornerShape(DreamoraRadius.pill),
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Search,
-                contentDescription = null,
-                tint = DreamoraTheme.colors.textMuted,
-                modifier = Modifier.size(20.dp),
-            )
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = DreamoraSpacing.sm, vertical = 15.dp),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = placeholder ?: "Search settings",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = DreamoraTheme.colors.textMuted,
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
-            if (query.isNotEmpty()) {
-                IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Clear",
-                        modifier = Modifier.size(18.dp),
-                        tint = DreamoraTheme.colors.textMuted,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Premium settings row inside a group card: tinted icon surface, headline, supporting line,
- * optional trailing content. Every section uses this for consistent rhythm.
+ * Settings row: plain 24dp leading glyph, medium-weight headline, muted supporting
+ * line, trailing content. Rows are at least 48dp tall and answer taps with a haptic.
  */
 @Composable
 fun PremiumSettingsRow(
@@ -477,41 +220,29 @@ fun PremiumSettingsRow(
     accent: Color = MaterialTheme.colorScheme.primary,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
+    val haptics = LocalHapticFeedback.current
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 64.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .then(
                 if (onClick != null)
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = onClick,
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onClick()
+                        },
                     )
                 else Modifier,
-            )
-            .padding(horizontal = DreamoraSpacing.md, vertical = DreamoraSpacing.xs),
+            ),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
     ) {
         if (leadingContent != null) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(DreamoraRadius.xl))
-                    .background(
-                        accent.copy(alpha = if (DreamoraTheme.colors.isLight) 0.08f else 0.14f),
-                    )
-                    .border(
-                        BorderStroke(1.dp, accent.copy(alpha = if (DreamoraTheme.colors.isLight) 0.20f else 0.28f)),
-                        RoundedCornerShape(DreamoraRadius.xl),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                leadingContent()
-            }
-            Spacer(Modifier.width(DreamoraSpacing.sm))
+            Box(contentAlignment = Alignment.Center) { leadingContent() }
         }
 
         Column(Modifier.weight(1f)) {
@@ -523,29 +254,29 @@ fun PremiumSettingsRow(
         }
 
         if (trailingContent != null) {
-            Box(Modifier.padding(start = 12.dp)) {
-                trailingContent()
-            }
+            Box(Modifier.padding(start = DreamoraSpacing.sm)) { trailingContent() }
         }
     }
 }
 
-/** Premium section title inside a card — uppercase, tracked, muted. */
+/** Small in-card label, e.g. above a chip group. */
 @Composable
 fun PremiumSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
-        style = DreamoraType.badge,
-        color = DreamoraTheme.colors.textMuted,
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Medium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(
-            start = DreamoraSpacing.md,
+            start = DreamoraSpacing.lg,
+            end = DreamoraSpacing.lg,
             top = DreamoraSpacing.sm,
             bottom = DreamoraSpacing.xxs,
         ),
     )
 }
 
-/** Premium switch: custom gradient thumb, check/cross for color-blind safety. */
+/** Standard M3 switch — state reads from the track colour alone. */
 @Composable
 fun PremiumSwitch(
     checked: Boolean,
@@ -553,47 +284,22 @@ fun PremiumSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
+    val haptics = LocalHapticFeedback.current
+    val callback = onCheckedChange
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
-        enabled = enabled,
-        modifier = modifier
-            .then(if (enabled) Modifier.clickable(interactionSource = interactionSource, indication = null, onClick = {}) else Modifier),
-        thumbContent = {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (checked) {
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.secondary,
-                                ),
-                            )
-                        } else {
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.outline,
-                                    MaterialTheme.colorScheme.outline,
-                                ),
-                            )
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
-                    contentDescription = null,
-                    modifier = Modifier.size(12.dp),
-                    tint = Color.White,
-                )
+        onCheckedChange = if (callback != null) {
+            { value ->
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                callback(value)
             }
-        },
+        } else null,
+        enabled = enabled,
+        modifier = modifier,
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = MaterialTheme.colorScheme.primary,
+            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
     )
 }
 
@@ -613,7 +319,10 @@ fun ExpressiveSwitch(
     )
 }
 
-/** Premium outlined chip: border + fill on select. */
+/**
+ * Selection chip: fills with `primaryContainer` when selected, `surfaceVariant`
+ * when not. No borders, no gradients.
+ */
 @Composable
 fun PremiumChip(
     selected: Boolean,
@@ -622,36 +331,32 @@ fun PremiumChip(
     accent: Color = MaterialTheme.colorScheme.primary,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
 
     Box(
         modifier = modifier
+            .clip(SettingsTileShape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceVariant,
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onClick()
+                },
             )
-            .clip(RoundedCornerShape(DreamoraRadius.pill))
-            .background(
-                if (selected) accent else MaterialTheme.colorScheme.surfaceContainerHighest,
-            )
-            .border(
-                if (selected) BorderStroke(1.dp, accent) else premiumBorder(),
-                RoundedCornerShape(DreamoraRadius.pill),
-            ),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            label()
-        }
+        label()
     }
 }
 
-/** Premium filter chip row: label + chips arranged horizontally. */
+/** Label + chips arranged horizontally. */
 @Composable
 fun PremiumFilterRow(
     title: String,
@@ -687,7 +392,129 @@ fun PremiumFilterRow(
     }
 }
 
-/** Padding used by every section composable that draws its own rows inside a card. */
+/**
+ * The settings tab strip: a horizontally scrollable row of chips under the app bar.
+ * The selected tab fills with `primaryContainer`; the rest stay `surfaceVariant`.
+ */
+@Composable
+fun SettingsTabRow(
+    tabs: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = DreamoraSpacing.lg, vertical = DreamoraSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+    ) {
+        tabs.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            val container = if (selected) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant
+            val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurfaceVariant
+            Box(
+                modifier = Modifier
+                    .clip(SettingsTileShape)
+                    .background(container)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSelect(index)
+                    }
+                    .padding(horizontal = DreamoraSpacing.lg, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = content,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** Full-width hairline between rows inside a card, at half opacity. */
+@Composable
+fun SettingsDivider(modifier: Modifier = Modifier) {
+    HorizontalDivider(
+        modifier = modifier.padding(vertical = DreamoraSpacing.md),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+    )
+}
+
+/** Search field: a quiet filled pill, no double border. */
+@Composable
+fun PremiumSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = DreamoraSpacing.lg, vertical = DreamoraSpacing.xs),
+        shape = RoundedCornerShape(DreamoraRadius.pill),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = DreamoraSpacing.md, end = DreamoraSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = DreamoraSpacing.sm, vertical = 14.dp),
+                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = placeholder ?: "Search settings",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        inner()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) {
+                IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Clear",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Padding used by section composables that draw their own rows inside a card. */
 val PremiumRowPadding = PaddingValues(
     start = DreamoraSpacing.md,
     end = DreamoraSpacing.lg,
