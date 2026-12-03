@@ -1,13 +1,11 @@
 package my.dreamora.settings.sections
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,15 +23,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import my.dreamora.core.appPreferences.AppLanguage
 import my.dreamora.core.appPreferences.AppLanguageProvider
-import my.dreamora.settings.ui.SettingsRow
 import my.dreamora.coreui.theme.DreamoraSpacing
-import my.dreamora.coreui.theme.textPadding
 import my.dreamora.settings.R
 import my.dreamora.settings.ui.PremiumSectionHeader
-import androidx.compose.ui.text.font.FontWeight
+import my.dreamora.settings.ui.SettingsNavItem
 
 @Composable
 internal fun SettingsLanguage(
@@ -47,31 +44,12 @@ internal fun SettingsLanguage(
             icon = Icons.Outlined.Language,
             title = stringResource(id = R.string.language),
             summary = stringResource(id = R.string.language_summary),
-            accent = MaterialTheme.colorScheme.primary,
         )
-        SettingsRow(
+        SettingsNavItem(
+            icon = Icons.Outlined.Language,
+            title = currentLanguage.getDisplayName(),
+            subtitle = stringResource(R.string.language_tap_to_change),
             onClick = { showDialog = true },
-            headlineContent = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = currentLanguage.getDisplayName(),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    )
-                    Spacer(Modifier.width(DreamoraSpacing.sm))
-                    Text(
-                        text = stringResource(R.string.language_tap_to_change),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Language, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            modifier = Modifier.textPadding(),
         )
     }
 

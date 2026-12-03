@@ -1,13 +1,6 @@
 package my.dreamora.settings.sections
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Schedule
@@ -17,27 +10,21 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import my.dreamora.settings.ui.SettingsRow
-import my.dreamora.coreui.theme.DreamoraSpacing
-import my.dreamora.coreui.theme.textPadding
 import my.dreamora.settings.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.ui.text.font.FontWeight
+import my.dreamora.settings.ui.PremiumSectionHeader
+import my.dreamora.settings.ui.SettingsDivider
+import my.dreamora.settings.ui.SettingsInfoItem
+import my.dreamora.settings.ui.SettingsLabel
+import my.dreamora.settings.ui.SettingsNavItem
+import my.dreamora.settings.ui.SettingsToggleItem
 
 @Composable
 internal fun SettingsBackup(
@@ -61,79 +48,34 @@ internal fun SettingsBackup(
     autoBackupLastTimestamp: Long = 0L,
 ) {
     Column {
-        Text(
-            text = stringResource(id = R.string.backup),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.textPadding().padding(bottom = DreamoraSpacing.sm),
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        SettingsRow(
-            headlineContent = {
-                Text(text = stringResource(R.string.backup_data))
-            },
-            supportingContent = {
-                Text(text = stringResource(id = R.string.opens_the_file_explorer_to_select_the_backup_saving_location))
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Save, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            modifier = Modifier.textPadding().clickable { onBackupData() }
-        )
-        SettingsRow(
-            headlineContent = {
-                Text(text = stringResource(R.string.restore_data))
-            },
-            supportingContent = {
-                Text(text = stringResource(id = R.string.opens_the_file_explorer_to_select_the_backup_file))
-            },
-            leadingContent = {
-                Icon(
-                    Icons.Outlined.SettingsBackupRestore,
-                    null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            modifier = Modifier.textPadding().clickable { onRestoreData() }
+        PremiumSectionHeader(
+            icon = Icons.Outlined.SettingsBackupRestore,
+            title = stringResource(id = R.string.backup),
         )
 
-        Spacer(Modifier.height(DreamoraSpacing.md))
-
-        Text(
-            text = stringResource(id = R.string.auto_backup),
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            modifier = Modifier.textPadding().padding(bottom = DreamoraSpacing.sm),
-            color = MaterialTheme.colorScheme.onSurface,
+        SettingsNavItem(
+            icon = Icons.Outlined.Save,
+            title = stringResource(R.string.backup_data),
+            subtitle = stringResource(id = R.string.opens_the_file_explorer_to_select_the_backup_saving_location),
+            onClick = onBackupData,
+        )
+        SettingsNavItem(
+            icon = Icons.Outlined.SettingsBackupRestore,
+            title = stringResource(R.string.restore_data),
+            subtitle = stringResource(id = R.string.opens_the_file_explorer_to_select_the_backup_file),
+            onClick = onRestoreData,
         )
 
-        SettingsRow(
-            headlineContent = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.auto_backup_switch),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(id = R.string.auto_backup_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = autoBackupEnabled,
-                        onCheckedChange = onAutoBackupEnabledChange
-                    )
-                }
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Backup, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            modifier = Modifier.textPadding(),
+        SettingsDivider()
+
+        SettingsLabel(title = stringResource(id = R.string.auto_backup))
+
+        SettingsToggleItem(
+            icon = Icons.Outlined.Backup,
+            title = stringResource(R.string.auto_backup_switch),
+            subtitle = stringResource(id = R.string.auto_backup_description),
+            checked = autoBackupEnabled,
+            onCheckedChange = onAutoBackupEnabledChange,
         )
 
         BackupRow(
@@ -170,7 +112,8 @@ internal fun SettingsBackup(
             },
         )
 
-        BackupRow(
+        SettingsInfoItem(
+            icon = Icons.Outlined.Schedule,
             title = stringResource(R.string.auto_backup_last_time),
             value = if (autoBackupLastTimestamp > 0) {
                 val sdf = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
@@ -178,104 +121,35 @@ internal fun SettingsBackup(
             } else {
                 stringResource(R.string.auto_backup_never)
             },
-            icon = Icons.Outlined.Schedule,
         )
 
-        SettingsRow(
-            headlineContent = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.auto_backup_include_images),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(id = R.string.auto_backup_include_images_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = autoBackupIncludeImages,
-                        onCheckedChange = onAutoBackupIncludeImagesChange
-                    )
-                }
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Image, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            modifier = Modifier.textPadding(),
-        )
+        SettingsDivider()
 
-        SettingsRow(
-            headlineContent = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.auto_backup_include_settings),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(id = R.string.auto_backup_include_settings_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = autoBackupIncludeSettings,
-                        onCheckedChange = onAutoBackupIncludeSettingsChange
-                    )
-                }
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Settings, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            modifier = Modifier.textPadding(),
+        SettingsToggleItem(
+            icon = Icons.Outlined.Image,
+            title = stringResource(R.string.auto_backup_include_images),
+            subtitle = stringResource(id = R.string.auto_backup_include_images_description),
+            checked = autoBackupIncludeImages,
+            onCheckedChange = onAutoBackupIncludeImagesChange,
         )
-
-        SettingsRow(
-            headlineContent = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.auto_backup_include_plugins),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(id = R.string.auto_backup_include_plugins_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Switch(
-                        checked = autoBackupIncludePlugins,
-                        onCheckedChange = onAutoBackupIncludePluginsChange
-                    )
-                }
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Extension, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            modifier = Modifier.textPadding(),
+        SettingsToggleItem(
+            icon = Icons.Outlined.Settings,
+            title = stringResource(R.string.auto_backup_include_settings),
+            subtitle = stringResource(id = R.string.auto_backup_include_settings_description),
+            checked = autoBackupIncludeSettings,
+            onCheckedChange = onAutoBackupIncludeSettingsChange,
+        )
+        SettingsToggleItem(
+            icon = Icons.Outlined.Extension,
+            title = stringResource(R.string.auto_backup_include_plugins),
+            subtitle = stringResource(id = R.string.auto_backup_include_plugins_description),
+            checked = autoBackupIncludePlugins,
+            onCheckedChange = onAutoBackupIncludePluginsChange,
         )
     }
 }
 
+/** Value row that cycles through options on tap; the current value sits on the right. */
 @Composable
 private fun BackupRow(
     title: String,
@@ -283,30 +157,27 @@ private fun BackupRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: (() -> Unit)? = null,
 ) {
-    SettingsRow(
-        modifier = Modifier.textPadding()
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        headlineContent = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    modifier = Modifier.weight(1f),
-                )
+    if (onClick != null) {
+        SettingsNavItem(
+            icon = icon,
+            title = title,
+            subtitle = "",
+            onClick = onClick,
+            trailing = {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-        },
-        leadingContent = {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-    )
+            },
+        )
+    } else {
+        SettingsInfoItem(
+            icon = icon,
+            title = title,
+            value = value,
+        )
+    }
 }
 
 /** Format interval in minutes to human-readable string. */

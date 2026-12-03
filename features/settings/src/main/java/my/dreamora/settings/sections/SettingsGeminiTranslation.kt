@@ -3,7 +3,6 @@ package my.dreamora.settings.sections
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,19 +12,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -48,16 +45,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import my.dreamora.settings.ui.SettingsRow
 import my.dreamora.coreui.theme.DreamoraSpacing
 import my.dreamora.coreui.theme.colorAccent
-import my.dreamora.coreui.theme.textPadding
 import my.dreamora.settings.R
-import my.dreamora.settings.ui.ExpressiveSwitch
-import my.dreamora.settings.ui.PremiumSectionHeader
-import my.dreamora.settings.ui.PremiumSectionTitle
 import my.dreamora.settings.ui.PremiumChip
-import my.dreamora.settings.ui.PremiumSettingsRow
+import my.dreamora.settings.ui.PremiumSectionHeader
+import my.dreamora.settings.ui.SettingsDivider
+import my.dreamora.settings.ui.SettingsLabel
+import my.dreamora.settings.ui.SettingsNavItem
+import my.dreamora.settings.ui.SettingsToggleItem
 import androidx.compose.ui.text.font.FontWeight
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -120,48 +116,28 @@ internal fun SettingsGeminiTranslation(
             icon = Icons.Outlined.Translate,
             title = stringResource(R.string.translation_services),
             summary = stringResource(R.string.translation_services_summary),
-            accent = colorAccent(),
         )
 
         // ── Translation mode: per-novel / global ──────────────────────────
-        PremiumSettingsRow(
-            modifier = Modifier.textPadding().padding(top = DreamoraSpacing.sm),
-            headlineContent = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text  = stringResource(R.string.translation_mode_title),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text  = stringResource(R.string.translation_mode_settings_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    ExpressiveSwitch(
-                        checked = translationGlobalMode,
-                        onCheckedChange = onTranslationGlobalModeChange,
-                        enabled = hasGlobalPair,
-                    )
-                }
-            }
+        SettingsToggleItem(
+            icon = Icons.Outlined.Tune,
+            title = stringResource(R.string.translation_mode_title),
+            subtitle = stringResource(R.string.translation_mode_settings_description),
+            checked = translationGlobalMode,
+            onCheckedChange = onTranslationGlobalModeChange,
+            enabled = hasGlobalPair,
         )
-        HorizontalDivider(modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp))
+
+        SettingsDivider()
 
         // ── Provider picker ───────────────────────────────────────────────────
-        PremiumSectionTitle(text = stringResource(R.string.translation_provider))
+        SettingsLabel(title = stringResource(R.string.translation_provider))
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup()
-                .padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
         ) {
             ProviderRadioOption(
                 label       = stringResource(R.string.provider_google_pa),
@@ -199,7 +175,7 @@ internal fun SettingsGeminiTranslation(
             exit    = shrinkVertically()
         ) {
             Column {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp))
+                SettingsDivider()
                 ApiKeyRow(
                     title = stringResource(R.string.google_pa_api_keys),
                     icon = Icons.Outlined.Key,
@@ -222,7 +198,7 @@ internal fun SettingsGeminiTranslation(
             exit    = shrinkVertically()
         ) {
             Column {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp))
+                SettingsDivider()
 
                 ApiKeyRow(
                     title = stringResource(R.string.gemini_api_key),
@@ -240,66 +216,61 @@ internal fun SettingsGeminiTranslation(
                 )
 
                 // Model
-                SettingsRow(
-                    modifier = Modifier.textPadding(),
-                    headlineContent = {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text  = stringResource(R.string.gemini_model),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                            )
-                            Spacer(Modifier.height(DreamoraSpacing.xs))
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+                    Text(
+                        text  = stringResource(R.string.gemini_model),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                    Spacer(Modifier.height(DreamoraSpacing.xs))
 
-                            OutlinedTextField(
-                                value         = modelText,
-                                onValueChange = {
-                                    modelText = it
-                                    onGeminiModelChange(it)
+                    OutlinedTextField(
+                        value         = modelText,
+                        onValueChange = {
+                            modelText = it
+                            onGeminiModelChange(it)
+                        },
+                        placeholder   = { Text(predefinedGeminiModels.first()) },
+                        label         = { Text(stringResource(R.string.model_name), color = MaterialTheme.colorScheme.onSurface) },
+                        modifier      = Modifier.fillMaxWidth(),
+                        singleLine    = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                        colors        = textFieldColors
+                    )
+
+                    Spacer(Modifier.height(DreamoraSpacing.xs))
+
+                    FlowRow(
+                        modifier             = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement  = Arrangement.spacedBy(4.dp)
+                    ) {
+                        predefinedGeminiModels.forEach { preset ->
+                            PremiumChip(
+                                selected = modelText == preset,
+                                onClick  = {
+                                    modelText = preset
+                                    onGeminiModelChange(preset)
+                                    focusManager.clearFocus()
                                 },
-                                placeholder   = { Text(predefinedGeminiModels.first()) },
-                                label         = { Text(stringResource(R.string.model_name), color = MaterialTheme.colorScheme.onSurface) },
-                                modifier      = Modifier.fillMaxWidth(),
-                                singleLine    = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                                colors        = textFieldColors
-                            )
-
-                            Spacer(Modifier.height(DreamoraSpacing.xs))
-
-                            FlowRow(
-                                modifier             = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement  = Arrangement.spacedBy(4.dp)
-                            ) {
-                                predefinedGeminiModels.forEach { preset ->
-                                    PremiumChip(
-                                        selected = modelText == preset,
-                                        onClick  = {
-                                            modelText = preset
-                                            onGeminiModelChange(preset)
-                                            focusManager.clearFocus()
-                                        },
-                                        label    = {
-                                            Text(
-                                                text  = preset,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
-                                            )
-                                        },
+                                label    = {
+                                    Text(
+                                        text  = preset,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
                                     )
-                                }
-                            }
-
-                            Spacer(Modifier.height(DreamoraSpacing.xs))
-                            Text(
-                                text  = stringResource(R.string.default_gemini_model) + "\n" +
-                                        stringResource(R.string.model_examples),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                             )
                         }
                     }
-                )
+
+                    Spacer(Modifier.height(DreamoraSpacing.xs))
+                    Text(
+                        text  = stringResource(R.string.default_gemini_model) + "\n" +
+                                stringResource(R.string.model_examples),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 SettingsPromptManager(
                     activeSystemPrompt             = activeSystemPrompt,
@@ -347,41 +318,15 @@ internal fun SettingsGeminiTranslation(
             exit    = shrinkVertically()
         ) {
             Column {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onNovelPromptsClick() }
-                        .padding(horizontal = DreamoraSpacing.screenH, vertical = DreamoraSpacing.md),
-                ) {
-                    Icon(
-                        Icons.Outlined.Psychology,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Spacer(Modifier.width(DreamoraSpacing.md))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.novel_prompts_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        if (novelPromptCount > 0) {
-                            Text(
-                                text = stringResource(R.string.novel_prompts_count, novelPromptCount),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                SettingsDivider()
+                SettingsNavItem(
+                    icon = Icons.Outlined.Psychology,
+                    title = stringResource(R.string.novel_prompts_title),
+                    subtitle = if (novelPromptCount > 0) {
+                        stringResource(R.string.novel_prompts_count, novelPromptCount)
+                    } else "",
+                    onClick = onNovelPromptsClick,
+                )
             }
         }
 
@@ -415,41 +360,41 @@ private fun ApiKeyRow(
     textFieldColors: TextFieldColors,
 ) {
     var localValue by rememberSaveable { mutableStateOf(value) }
-    SettingsRow(
-        modifier = Modifier.textPadding(),
-        headlineContent = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text  = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
-                Spacer(Modifier.height(DreamoraSpacing.xs))
-                OutlinedTextField(
-                    value         = localValue,
-                    onValueChange = { localValue = it; onValueChange(it) },
-                    label         = { Text(label, color = MaterialTheme.colorScheme.onSurface) },
-                    placeholder   = { Text(placeholder) },
-                    modifier      = Modifier.fillMaxWidth(),
-                    minLines      = minLines,
-                    maxLines      = maxLines,
-                    colors        = textFieldColors
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text  = tip,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        },
-    )
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text  = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+        OutlinedTextField(
+            value         = localValue,
+            onValueChange = { localValue = it; onValueChange(it) },
+            label         = { Text(label, color = MaterialTheme.colorScheme.onSurface) },
+            placeholder   = { Text(placeholder) },
+            modifier      = Modifier.fillMaxWidth(),
+            minLines      = minLines,
+            maxLines      = maxLines,
+            colors        = textFieldColors
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text  = tip,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable
@@ -506,7 +451,7 @@ internal fun SettingsLlmBatchOptions(
     val autoLabel = stringResource(R.string.llm_tokens_auto)
 
     Column {
-        HorizontalDivider(modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp))
+        SettingsDivider()
 
         NumericFieldRow(
             title = stringResource(R.string.llm_batch_size),
@@ -552,48 +497,43 @@ private fun NumericFieldRow(
     textFieldColors: TextFieldColors,
     focusManager: FocusManager,
 ) {
-    SettingsRow(
-        modifier = Modifier.textPadding(),
-        headlineContent = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text  = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                )
-                Spacer(Modifier.height(DreamoraSpacing.xs))
-                OutlinedTextField(
-                    value         = value,
-                    onValueChange = { raw ->
-                        onValueChange(raw)
-                    },
-                    label           = { Text(label, color = MaterialTheme.colorScheme.onSurface) },
-                    modifier        = Modifier.fillMaxWidth(),
-                    singleLine      = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    colors          = textFieldColors
-                )
-                Spacer(Modifier.height(DreamoraSpacing.xs))
-                FlowRow(
-                    modifier              = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement   = Arrangement.spacedBy(4.dp)
-                ) {
-                    presets.forEach { preset ->
-                        PremiumChip(
-                            selected = value == preset,
-                            onClick  = { onPresetClick(preset) },
-                            label    = { Text(preset, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)) }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(DreamoraSpacing.xs))
-                Text(
-                    text  = tip,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+        Text(
+            text  = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        )
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+        OutlinedTextField(
+            value         = value,
+            onValueChange = { raw ->
+                onValueChange(raw)
+            },
+            label           = { Text(label, color = MaterialTheme.colorScheme.onSurface) },
+            modifier        = Modifier.fillMaxWidth(),
+            singleLine      = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            colors          = textFieldColors
+        )
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+        FlowRow(
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement   = Arrangement.spacedBy(4.dp)
+        ) {
+            presets.forEach { preset ->
+                PremiumChip(
+                    selected = value == preset,
+                    onClick  = { onPresetClick(preset) },
+                    label    = { Text(preset, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)) }
                 )
             }
-        },
-    )
+        }
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+        Text(
+            text  = tip,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
