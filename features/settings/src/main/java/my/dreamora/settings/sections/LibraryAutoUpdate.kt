@@ -1,6 +1,8 @@
 package my.dreamora.settings.sections
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoMode
@@ -54,7 +56,7 @@ fun LibraryAutoUpdate(
             icon = Icons.Outlined.Timer,
         )
         SettingsChipSelectorRow(
-            options = libraryUpdateTimes.map { stringResource(id = it.nameRes) },
+            options = libraryUpdateTimes.map { Pair(stringResource(id = it.nameRes), null) },
             selected = state.autoUpdateIntervalHours.value,
             isSelected = { selected, index -> libraryUpdateTimes[index].intervalHours == selected },
             onSelect = { _, index -> state.autoUpdateIntervalHours.value = libraryUpdateTimes[index].intervalHours },
