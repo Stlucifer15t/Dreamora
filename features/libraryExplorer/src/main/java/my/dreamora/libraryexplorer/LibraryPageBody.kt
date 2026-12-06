@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,7 @@ import my.dreamora.coreui.components.BookImageButtonView
 import my.dreamora.coreui.components.BookRatingBadge
 import my.dreamora.coreui.components.DreamoraEmptyState
 import my.dreamora.coreui.components.toContentTypeBadgeIcon
+import my.dreamora.coreui.theme.DreamoraSpacing
 import my.dreamora.core.rememberResolvedBookImagePath
 import my.dreamora.feature.local_database.BookWithContext
 

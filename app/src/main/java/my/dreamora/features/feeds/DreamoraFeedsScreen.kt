@@ -243,7 +243,7 @@ private fun FeedsRow(
         }
     }
     Surface(
-        shape = RoundedCornerShape(DreamoraRadius.cardShape),
+        shape = DreamoraRadius.cardShape,
         color = palette.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()

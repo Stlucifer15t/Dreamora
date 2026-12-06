@@ -178,7 +178,7 @@ private fun HistoryItemCard(
     onLongClick: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(DreamoraRadius.cardShape),
+        shape = DreamoraRadius.cardShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
