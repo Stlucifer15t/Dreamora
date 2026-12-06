@@ -57,12 +57,6 @@ data class ForYouBook(
     val metadata: BookMetadata,
     val sourceName: String,
     val inLibrary: Boolean,
-    /**
-     * A title from the reader's own history that shares a word with this one. This is the
-     * only "because you like this" claim the screen is allowed to make — there is no vector
-     * model behind it, and pretending otherwise would be decoration over a guess.
-     */
-    val matchedHistoryTitle: String?,
     /** The picked genre whose query returned this book; null = the source's front page. */
     val genre: DreamoraGenre? = null,
 ) {
@@ -272,7 +266,6 @@ class ForYouEngine @Inject constructor(
     fun decorate(
         raw: List<ForYouHit>,
         libraryUrls: Set<String>,
-        historyTitles: List<String>,
     ): List<ForYouBook> = raw
         .map { hit ->
             val meta = hit.book.mapToBookMetadata()
@@ -280,9 +273,6 @@ class ForYouEngine @Inject constructor(
                 metadata = meta,
                 sourceName = sourceName(hit.source),
                 inLibrary = meta.url in libraryUrls,
-                matchedHistoryTitle = historyTitles.firstOrNull {
-                    sharedTitleWord(it, meta.title) != null
-                },
                 genre = hit.lane.slug.takeIf { it.isNotEmpty() }?.let { slug ->
                     DreamoraGenre.fromSlugs(listOf(slug)).firstOrNull()
                 },
@@ -335,19 +325,3 @@ internal fun List<ForYouBook>.railsFor(
         val books = filter { it.genre == genre }
         if (books.size >= minItems) ForYouRail(genre = genre, books = books) else null
     }
-
-private val STOP_WORDS = setOf("the", "and", "with", "from", "into", "that", "this", "book", "vol", "chapter")
-
-/** The one word two titles share, or null. Letters and digits only, nothing shorter than 4. */
-internal fun sharedTitleWord(left: String, right: String): String? {
-    fun words(text: String): Set<String> =
-        text.lowercase()
-            .split(Regex("[^\\p{L}\\p{N}]+"))
-            .asSequence()
-            .filter { it.length >= 4 && it !in STOP_WORDS }
-            .toSet()
-
-    val a = words(left)
-    if (a.isEmpty()) return null
-    return words(right).firstOrNull { it in a }
-}

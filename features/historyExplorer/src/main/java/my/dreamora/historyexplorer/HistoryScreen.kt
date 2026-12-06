@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -55,6 +56,9 @@ import my.dreamora.core.rememberResolvedBookImagePath
 import my.dreamora.core.utils.refererFor
 import my.dreamora.coreui.components.DreamoraEmptyState
 import my.dreamora.coreui.components.DreamoraScreenHeader
+import my.dreamora.coreui.theme.DreamoraRadius
+import my.dreamora.coreui.theme.DreamoraSpacing
+import my.dreamora.coreui.theme.DreamoraType
 import my.dreamora.feature.local_database.BookMetadata
 import my.dreamora.navigation.NavigationRouteViewModel
 import my.dreamora.strings.R as StringsR
@@ -118,16 +122,13 @@ fun HistoryScreen(
                 }
 
                 is HistoryUiState.Empty -> Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     DreamoraEmptyState(
                         icon = Icons.Filled.History,
                         title = stringResource(StringsR.string.no_history_yet),
                         message = "",
-                        modifier = Modifier.padding(innerPadding),
                     )
                 }
 
@@ -135,7 +136,13 @@ fun HistoryScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    contentPadding = PaddingValues(
+                        start = DreamoraSpacing.screenH,
+                        end = DreamoraSpacing.screenH,
+                        top = DreamoraSpacing.xs,
+                        bottom = DreamoraSpacing.navBarClearance,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
                 ) {
                     items(state.items, key = { it.bookUrl }) { item ->
                         HistoryItemCard(
@@ -170,96 +177,103 @@ private fun HistoryItemCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    Row(
+    Surface(
+        shape = RoundedCornerShape(DreamoraRadius.cardShape),
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        val coverImageModel = rememberResolvedBookImagePath(item.bookUrl, item.bookCoverUrl)
-        val referer = (coverImageModel as? String)?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let(::refererFor)
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(coverImageModel)
-                .apply {
-                    if (!referer.isNullOrEmpty()) {
-                        httpHeaders(
-                            NetworkHeaders.Builder()
-                                .set("Referer", referer)
-                                .build()
-                        )
+        Row(
+            modifier = Modifier.padding(DreamoraSpacing.md),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
+        ) {
+            val coverImageModel = rememberResolvedBookImagePath(item.bookUrl, item.bookCoverUrl)
+            val referer = (coverImageModel as? String)?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let(::refererFor)
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(coverImageModel)
+                    .apply {
+                        if (!referer.isNullOrEmpty()) {
+                            httpHeaders(
+                                NetworkHeaders.Builder()
+                                    .set("Referer", referer)
+                                    .build()
+                            )
+                        }
                     }
+                    .build(),
+                contentDescription = item.bookTitle,
+                modifier = Modifier
+                    .size(width = 48.dp, height = 72.dp)
+                    .clip(RoundedCornerShape(DreamoraRadius.cover)),
+                contentScale = ContentScale.Crop,
+            )
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+                ) {
+                    Text(
+                        text = item.bookTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = relativeTime(item.lastReadEpochTimeMilli),
+                        style = DreamoraType.bookMeta,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
                 }
-                .build(),
-            contentDescription = item.bookTitle,
-            modifier = Modifier
-                .size(width = 48.dp, height = 72.dp)
-                .clip(RoundedCornerShape(4.dp)),
-            contentScale = ContentScale.Crop,
-        )
 
-        Spacer(Modifier.width(12.dp))
+                if (!item.sourceName.isNullOrBlank()) {
+                    Text(
+                        text = item.sourceName,
+                        style = DreamoraType.bookMeta,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = item.bookTitle,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+                if (!item.lastReadChapterTitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = item.lastReadChapterTitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-            if (!item.sourceName.isNullOrBlank()) {
-                Text(
-                    text = item.sourceName,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (item.totalChapters > 0) {
+                    Spacer(Modifier.height(DreamoraSpacing.sm))
+                    LinearProgressIndicator(
+                        progress = { item.readChapters.toFloat() / item.totalChapters.toFloat() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "${item.readChapters}/${item.totalChapters} · ${item.readChapters * 100 / item.totalChapters}%",
+                        style = DreamoraType.bookMeta,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-
-            Spacer(Modifier.height(4.dp))
-
-            if (!item.lastReadChapterTitle.isNullOrBlank()) {
-                Text(
-                    text = item.lastReadChapterTitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(4.dp))
-            }
-
-            if (item.totalChapters > 0) {
-                LinearProgressIndicator(
-                    progress = { item.readChapters.toFloat() / item.totalChapters.toFloat() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "${item.readChapters}/${item.totalChapters} · ${if (item.totalChapters > 0) item.readChapters * 100 / item.totalChapters else 0}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(Modifier.height(2.dp))
-
-            Text(
-                text = relativeTime(item.lastReadEpochTimeMilli),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
         }
     }
 }

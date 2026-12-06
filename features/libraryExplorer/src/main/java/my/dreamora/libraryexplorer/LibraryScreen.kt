@@ -179,8 +179,11 @@ fun LibraryScreen(
                         when (target) {
                             ToolbarMode.MAIN -> Column {
                                 DreamoraScreenHeader(
-                                    title = "Dreamora",
-                                    subtitle = stringResource(R.string.reading),
+                                    title = stringResource(R.string.title_library),
+                                    subtitle = stringResource(
+                                        R.string.library_book_count,
+                                        pageViewModel.filteredList.value.size,
+                                    ),
                                     actions = {
                                         if (pageViewModel.isUpdating) {
                                             IconButton(onClick = { pageViewModel.cancelLibraryUpdates() }) {

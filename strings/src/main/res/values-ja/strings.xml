@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Dreamora</string>
+    <string name="library_book_count">冊の本</string>
     <string name="title_library">ライブラリ</string>
     <string name="title_finder">ファインダー</string>
     <string name="title_extensions">拡張機能</string>
