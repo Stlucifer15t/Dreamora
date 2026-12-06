@@ -8,10 +8,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,35 +28,36 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Nightlight
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import my.dreamora.coreui.theme.AppTheme
 import my.dreamora.coreui.theme.DreamoraRadius
 import my.dreamora.coreui.theme.DreamoraSpacing
-import my.dreamora.coreui.theme.colorAccent
 import my.dreamora.coreui.theme.DarkMode
 import my.dreamora.coreui.theme.HighlightDark
-import my.dreamora.coreui.theme.textPadding
-import my.dreamora.settings.ui.PremiumSectionHeader
-import my.dreamora.settings.ui.PremiumSectionTitle
-import my.dreamora.settings.ui.PremiumSettingsRow
-import my.dreamora.settings.ui.PremiumChip
 import my.dreamora.settings.R
+import my.dreamora.settings.ui.PremiumSectionHeader
+import my.dreamora.settings.ui.SettingsChipSelectorRow
+import my.dreamora.settings.ui.SettingsDivider
+import my.dreamora.settings.ui.SettingsLabel
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Theme settings, in the console language: a full-width chip selector for dark
+ * mode (never chips crammed beside a title — they get the whole row so nothing
+ * truncates), then the colour-scheme rail.
+ */
 @Composable
 internal fun SettingsTheme(
     currentAppTheme: AppTheme,
@@ -71,73 +70,36 @@ internal fun SettingsTheme(
             icon = Icons.Outlined.Palette,
             title = stringResource(id = R.string.theme),
             summary = stringResource(id = R.string.theme_summary),
-            accent = colorAccent(),
         )
 
-        // ── Dark mode chips (System/Light/Dark/Black) ─────────────────────────
-        PremiumSettingsRow(
-            modifier = Modifier.textPadding().padding(top = DreamoraSpacing.sm),
-            headlineContent = {
-                Column {
-                    Text(
-                        text = stringResource(id = R.string.dark_mode),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(id = R.string.dark_mode_summary),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        SettingsLabel(
+            title = stringResource(id = R.string.dark_mode),
+            icon = Icons.Outlined.DarkMode,
+        )
+        Text(
+            text = stringResource(id = R.string.dark_mode_summary),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = DreamoraSpacing.sm),
+        )
+        SettingsChipSelectorRow(
+            options = DarkMode.entries.map { mode ->
+                Pair(stringResource(id = mode.titleRes), mode.icon())
             },
-            trailingContent = {
-                // Use a compact FlowRow of toggle chips instead of a switch
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DarkMode.entries.forEach { mode ->
-                        val isSelected = mode == currentDarkMode
-                        PremiumChip(
-                            selected = isSelected,
-                            onClick = { onDarkModeChange(mode) },
-                            label = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = when (mode) {
-                                            DarkMode.SYSTEM -> Icons.Outlined.BrightnessMedium
-                                            DarkMode.LIGHT -> Icons.Outlined.LightMode
-                                            DarkMode.DARK -> Icons.Outlined.DarkMode
-                                            DarkMode.BLACK -> Icons.Outlined.Nightlight
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        text = stringResource(id = mode.titleRes),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                                        ),
-                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
-            },
+            selected = currentDarkMode,
+            isSelected = { selected, index -> DarkMode.entries[index] == selected },
+            onSelect = { _, index -> onDarkModeChange(DarkMode.entries[index]) },
         )
 
-        Spacer(Modifier.height(DreamoraSpacing.md))
+        SettingsDivider()
 
-        // ── Color schemes section ─────────────────────────────────────────────
-        PremiumSectionTitle(text = stringResource(id = R.string.color_scheme))
-
+        SettingsLabel(
+            title = stringResource(id = R.string.color_scheme),
+            icon = Icons.Outlined.Palette,
+        )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = DreamoraSpacing.screenH),
+            contentPadding = PaddingValues(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
         ) {
             items(AppTheme.entries) { theme ->
@@ -148,8 +110,15 @@ internal fun SettingsTheme(
                 )
             }
         }
-        Spacer(Modifier.height(DreamoraSpacing.md))
+        Spacer(Modifier.height(DreamoraSpacing.sm))
     }
+}
+
+private fun DarkMode.icon(): ImageVector = when (this) {
+    DarkMode.SYSTEM -> Icons.Outlined.BrightnessMedium
+    DarkMode.LIGHT -> Icons.Outlined.LightMode
+    DarkMode.DARK -> Icons.Outlined.DarkMode
+    DarkMode.BLACK -> Icons.Outlined.Nightlight
 }
 
 @Composable
@@ -224,7 +193,7 @@ private fun PremiumThemeChip(
             text = stringResource(id = theme.titleRes),
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
             color = if (isSelected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
+            else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }

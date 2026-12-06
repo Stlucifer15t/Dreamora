@@ -3,6 +3,7 @@
     <string name="app_name">Dreamora</string>
 
     <string name="title_library">Библиотека</string>
+    <string name="library_book_count">%1$d книг на полке</string>
 
     <string name="title_finder">Поиск</string>
 
@@ -1383,27 +1384,22 @@
     <string name="for_you_change">Сменить</string>
     <string name="for_you_bound_auto">Авто — все источники этого типа</string>
     <string name="for_you_change_source">Какой источник читать</string>
-    <string name="for_you_change_source_hint">Вкладка читает один источник за раз, чтобы список был цельным. Выберите другой установленный источник (%1$s) или оставьте «Авто» — тогда опросим все.</string>
+    <string name="for_you_change_source_hint">Выберите источник (%1$s) или оставьте «Авто» — тогда опросим все.</string>
     <string name="for_you_in_library">В библиотеке</string>
-    <string name="for_you_because_you_read">Вы это читаете</string>
-    <string name="for_you_because_you_read_short">Общее слово с «%1$s»</string>
-    <string name="for_you_percent_read">%1$d%% прочитано — %2$d глав из %3$d</string>
-    <string name="for_you_not_started">Прогресс ещё не сохранён</string>
-    <string name="for_you_first_run_card">Начните читать — эта карточка продолжит с того места, где вы остановились. Всё ниже приходит из установленных источников.</string>
     <string name="for_you_no_sources_title">Для этого типа ничего не установлено</string>
-    <string name="for_you_no_sources_message">На устройстве нет источника «%1$s». Установите его, и вкладка наполнится сама — перезапуск не нужен.</string>
+    <string name="for_you_no_sources_message">Нет источника «%1$s».</string>
     <string name="for_you_no_answer_title">В этот раз без ответов</string>
-    <string name="for_you_no_answer_message">Источники ответили пусто либо отдали то, что уже в библиотеке. Попробуйте ещё раз или смените источник.</string>
-    <string name="for_you_no_answer_offline">Ничего не пришло. Проверьте сеть или откройте источник в «Поиске» — отвечает ли он вообще.</string>
+    <string name="for_you_no_answer_message">Источники ничего не вернули. Попробуйте ещё раз или смените источник.</string>
+    <string name="for_you_no_answer_offline">Ничего не пришло — проверьте сеть.</string>
     <string name="for_you_open_extensions">Открыть расширения</string>
     <string name="for_you_refresh">Обновить</string>
     <string name="for_you_load_more">Показать ещё</string>
     <string name="for_you_loading_more">Загружаем…</string>
     <string name="for_you_genres_title">Жанры</string>
-    <string name="for_you_genres_hint">Выбранные жанры идут в поиск словами-запросами. Снимите все галочки — вкладка покажет первую страницу источника.</string>
+    <string name="for_you_genres_hint">Выбранные жанры идут в поиск словами-запросами.</string>
     <string name="for_you_genres_save">Сохранить</string>
     <string name="for_you_provision_working">Ставим источник по умолчанию…</string>
-    <string name="for_you_provision_not_found">Источник по умолчанию не найден в кэше индекса и в репозиториях, поэтому читаем то, что установлено.</string>
+    <string name="for_you_provision_not_found">Источник по умолчанию не найден — читаем то, что установлено.</string>
     <string name="for_you_provision_failed">Не удалось установить источник по умолчанию: %1$s</string>
     <string name="genre_action">Экшен</string>
     <string name="genre_adventure">Приключения</string>
@@ -1450,12 +1446,12 @@
     <string name="compat_summary_counts">репозитории: %1$d · установлено источников: %2$d</string>
     <string name="compat_subtitle">Вставьте URL репозитория — формат определяется по содержимому.</string>
     <string name="for_you_highest_rated">Лучшее по рейтингу</string>
-    <string name="for_you_highest_rated_note">Среди %1$d книг, которые источники вернули для этого выбора — оценки их, а не наши.</string>
+    <string name="for_you_highest_rated_note">Лучшее из %1$d книг.</string>
     <string name="extensions_repo_url_title">URL репозитория Lua-плагинов</string>
     <string name="extensions_repo_url_label">URL индекса репозитория (index.json)</string>
-    <string name="for_you_subtitle">Что почитать дальше — из установленных источников.</string>
+    <string name="for_you_subtitle">Из установленных источников.</string>
     <string name="for_you_pool_title">Всё, что вернул этот обход</string>
-    <string name="for_you_pool_note">%1$d названий в том порядке, в котором ответили источники. Никаких оценок, которые приложение не умеет считать.</string>
+    <string name="for_you_pool_note">%1$d названий из ваших источников.</string>
     <string name="for_you_rail_note">%1$d названий из этого запроса</string>
     <string name="for_you_rail_expand">Показать все «%1$s»</string>
     <string name="for_you_rail_items">%1$d названий</string>
@@ -1494,13 +1490,13 @@
     <string name="feeds_subtitle">Новые главы, которые нашла проверка обновлений на ваших источниках.</string>
     <string name="feeds_check">Проверить обновления</string>
     <string name="feeds_empty_title">Пока ничего нового</string>
-    <string name="feeds_empty_message">Библиотеку сверяют с источниками, когда запускается обновление. Нажмите «Проверить», чтобы спросить прямо сейчас.</string>
+    <string name="feeds_empty_message">Сейчас новых глав нет.</string>
     <string name="layout_browse_search">Каталог и поиск</string>
     <string name="layout_library_shared">Библиотека, каталог и поиск</string>
     <string name="feeds_filter_all">Все</string>
     <string name="feeds_checking_now">Спрашиваем у источников новые главы…</string>
     <string name="feeds_open_library">Открыть библиотеку</string>
-    <string name="feeds_note">Здесь только главы, которые нашла проверка обновлений. Тайтл уходит из ленты, когда вы его открываете. «Проверить» запускает обновление библиотеки сейчас. Приложение проверяет само с интервалом из Настройки → Библиотека (от 6 часов до 2 суток) и присылает уведомление, когда появляется новая глава.</string>
+    <string name="feeds_note">Тайтл уходит из ленты, когда вы его открываете.</string>
     <string name="feeds_new_chapter">1 новая глава</string>
     <string name="feeds_new_chapters">%1$d новых глав</string>
     <string name="feeds_new_episode">1 новая серия</string>

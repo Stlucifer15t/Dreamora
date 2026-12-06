@@ -5,12 +5,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,7 +22,6 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +45,9 @@ import my.dreamora.core.utils.refererFor
 import my.dreamora.coreui.R
 import my.dreamora.coreui.components.BookImageButtonView
 import my.dreamora.coreui.components.BookRatingBadge
+import my.dreamora.coreui.components.DreamoraEmptyState
 import my.dreamora.coreui.components.toContentTypeBadgeIcon
+import my.dreamora.coreui.theme.DreamoraSpacing
 import my.dreamora.core.rememberResolvedBookImagePath
 import my.dreamora.feature.local_database.BookWithContext
 
@@ -75,26 +74,24 @@ internal fun LibraryPageBody(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = Icons.Filled.Book,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.no_books_in_library),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            DreamoraEmptyState(
+                icon = Icons.Filled.Book,
+                title = stringResource(R.string.no_books_in_library),
+                message = "",
+            )
         }
     } else {
         LazyVerticalGrid(
             state = gridState,
             columns = GridCells.Fixed(gridColumns.coerceIn(2, 6)),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 100.dp, start = 4.dp, end = 4.dp),
+            contentPadding = PaddingValues(
+                start = DreamoraSpacing.screenH,
+                end = DreamoraSpacing.screenH,
+                top = DreamoraSpacing.sm,
+                bottom = 120.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.gridGap),
+            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.lg),
         ) {
             items(
                 items = list,

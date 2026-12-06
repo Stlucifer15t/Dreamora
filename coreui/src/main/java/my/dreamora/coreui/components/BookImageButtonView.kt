@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -28,14 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
@@ -241,7 +236,7 @@ fun BookImageButtonView(
     }
 }
 
-/** Полоса «непрочитанные | источник»: фикс. окно 32.dp слева, делитель 1.dp, имя источника справа (weight). */
+/** Полоса «непрочитанные | источник»: на обложке — нейтральный скрим, под обложкой — тихая мета-строка. */
 @Composable
 private fun SourceStrip(
     unreadCount: Int?,
@@ -249,74 +244,93 @@ private fun SourceStrip(
     onCover: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val stripBackground: Brush = if (onCover) {
-        Brush.verticalGradient(
-            0f to MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-            1f to MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-        )
+    if (onCover) {
+        // On the artwork itself: a neutral black scrim keeps the white text readable on
+        // any cover, without painting a colored bar over every shelf tile.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier
+                .height(20.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.05f),
+                        1f to Color.Black.copy(alpha = 0.62f),
+                    )
+                )
+                .padding(horizontal = 6.dp)
+        ) {
+            StripContent(
+                unreadCount,
+                sourceName,
+                tint = Color.White,
+                sourceNameModifier = Modifier.weight(1f),
+            )
+        }
     } else {
-        Brush.linearGradient(
-            colors = listOf(
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-            ),
-            start = Offset.Zero,
-            end = Offset.Infinite
-        )
+        // Below the cover: quiet metadata, not a banner. Muted text on the background —
+        // the covers carry the color, the strip only informs.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier
+                .height(18.dp)
+                .padding(horizontal = 2.dp)
+        ) {
+            StripContent(
+                unreadCount,
+                sourceName,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                sourceNameModifier = Modifier.weight(1f),
+            )
+        }
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .height(20.dp)
-            .background(stripBackground)
-            .padding(horizontal = 6.dp)
-    ) {
-        if (unreadCount != null) {
-            Box(
-                modifier = Modifier.width(32.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (unreadCount == 0) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = MaterialTheme.colorScheme.onPrimary
-                    )
-                } else {
-                    Text(
-                        text = unreadCount.toString(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 9.sp
-                        )
-                    )
-                }
-            }
-            Box(
-                Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f))
+}
+
+@Composable
+private fun StripContent(
+    unreadCount: Int?,
+    sourceName: String?,
+    tint: Color,
+    sourceNameModifier: Modifier = Modifier,
+) {
+    if (unreadCount != null) {
+        if (unreadCount == 0) {
+            Icon(
+                imageVector = Icons.Filled.Check,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = tint.copy(alpha = 0.7f),
+            )
+        } else {
+            Text(
+                text = if (unreadCount > 999) "999+" else unreadCount.toString(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = tint,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp
+                )
             )
         }
         if (sourceName != null) {
             Text(
-                text = sourceName,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onPrimary,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.sp
-                )
+                text = " · ",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                color = tint.copy(alpha = 0.6f)
             )
         }
+    }
+    if (sourceName != null) {
+        Text(
+            text = sourceName,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = tint.copy(alpha = 0.85f),
+            modifier = sourceNameModifier,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp
+            )
+        )
     }
 }
 
