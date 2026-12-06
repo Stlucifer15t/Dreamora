@@ -259,7 +259,12 @@ private fun SourceStrip(
                 )
                 .padding(horizontal = 6.dp)
         ) {
-            StripContent(unreadCount, sourceName, tint = Color.White)
+            StripContent(
+                unreadCount,
+                sourceName,
+                tint = Color.White,
+                sourceNameModifier = Modifier.weight(1f),
+            )
         }
     } else {
         // Below the cover: quiet metadata, not a banner. Muted text on the background —
@@ -274,6 +279,7 @@ private fun SourceStrip(
                 unreadCount,
                 sourceName,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                sourceNameModifier = Modifier.weight(1f),
             )
         }
     }
@@ -284,6 +290,7 @@ private fun StripContent(
     unreadCount: Int?,
     sourceName: String?,
     tint: Color,
+    sourceNameModifier: Modifier = Modifier,
 ) {
     if (unreadCount != null) {
         if (unreadCount == 0) {
@@ -319,7 +326,7 @@ private fun StripContent(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = tint.copy(alpha = 0.85f),
-            modifier = Modifier.weight(1f),
+            modifier = sourceNameModifier,
             style = MaterialTheme.typography.labelSmall.copy(
                 fontSize = 10.sp
             )
