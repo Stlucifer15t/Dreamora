@@ -279,7 +279,7 @@ object WavDecoder {
     }
 
     private fun ascii(b: ByteArray, off: Int, len: Int): String = String(b, off, len, Charsets.US_ASCII)
-    private fun leShort(b: ByteArray, off: Int): Int = (b[off].toInt() and 0xFF) or (b[off + 1].toInt() shl 8)
+    private fun leShort(b: ByteArray, off: Int): Int = (b[off].toInt() and 0xFF) or ((b[off + 1].toInt() and 0xFF) shl 8)
     private fun leInt(b: ByteArray, off: Int): Int =
         (b[off].toInt() and 0xFF) or ((b[off + 1].toInt() and 0xFF) shl 8) or
             ((b[off + 2].toInt() and 0xFF) shl 16) or ((b[off + 3].toInt() and 0xFF) shl 24)
