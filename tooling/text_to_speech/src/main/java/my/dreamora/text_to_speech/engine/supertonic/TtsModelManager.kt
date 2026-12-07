@@ -1,6 +1,8 @@
 package my.dreamora.text_to_speech.engine.supertonic
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import my.dreamora.text_to_speech.engine.TtsEngineException
 import java.io.File
@@ -23,6 +25,8 @@ class TtsModelManager(
     /** Extra headroom required beyond the model itself. */
     private val storageHeadroomBytes: Long = 16L * 1024 * 1024,
 ) {
+    private val downloadMutex = Mutex()
+
     /** Injected transport. `dest` receives bytes appended at `resumeFrom`. Returns total bytes written to dest. */
     fun interface Downloader {
         /** Download [url] into [dest]. When [resumeFrom] > 0 resume; implementations should truncate when starting fresh. */
@@ -91,13 +95,13 @@ class TtsModelManager(
         spec: TtsModelSpec,
         onProgress: (Progress) -> Unit = {},
     ): DownloadResult = withContext(Dispatchers.IO) {
-        synchronized(lockFor(spec.versionKey)) {
-            if (isModelComplete(spec)) return@synchronized DownloadResult.Success(modelDir(spec))
+        downloadMutex.withLock {
+            if (isModelComplete(spec)) return@withLock DownloadResult.Success(modelDir(spec))
 
             // storage check
             val free = rootDir.parentFile?.usableSpace ?: rootDir.usableSpace
             if (free in 1 until requiredFreeBytes(spec)) {
-                return@synchronized DownloadResult.Failure(
+                return@withLock DownloadResult.Failure(
                     TtsEngineException.InsufficientStorage("need ~${requiredFreeBytes(spec)} bytes, have $free").message!!
                 )
             }
@@ -133,18 +137,18 @@ class TtsModelManager(
                         } catch (t: Throwable) {
                             if (t is kotlinx.coroutines.CancellationException) throw t
                             // leave .part for resume; surface failure
-                            return@synchronized DownloadResult.Failure("download failed for $name: ${t.message}", t)
+                            return@withLock DownloadResult.Failure("download failed for $name: ${t.message}", t)
                         }
 
                         // validate
                         if (!partFile.isFile || partFile.length() == 0L) {
-                            if (attempt >= 2) return@synchronized DownloadResult.Failure("empty download for $name")
+                            if (attempt >= 2) return@withLock DownloadResult.Failure("empty download for $name")
                             partFile.delete(); continue
                         }
                         if (expectedSize != null && partFile.length() != expectedSize) {
                             if (attempt >= 2) {
                                 partFile.delete()
-                                return@synchronized DownloadResult.Failure("size mismatch for $name: got ${partFile.length()}, want $expectedSize")
+                                return@withLock DownloadResult.Failure("size mismatch for $name: got ${partFile.length()}, want $expectedSize")
                             }
                             partFile.delete(); continue // retry from scratch
                         }
@@ -162,7 +166,7 @@ class TtsModelManager(
                 }
 
                 if (!isModelComplete(spec)) {
-                    return@synchronized DownloadResult.Failure("model incomplete after download")
+                    return@withLock DownloadResult.Failure("model incomplete after download")
                 }
                 tmp.deleteRecursively()
                 DownloadResult.Success(finalDir)
@@ -176,11 +180,7 @@ class TtsModelManager(
         }
     }
 
-    private fun lockFor(key: String): Any = LOCKS.computeIfAbsent(key) { Any() }
-
     companion object {
-        private val LOCKS = java.util.concurrent.ConcurrentHashMap<String, Any>()
-
         fun sha256(file: File): String {
             val md = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->

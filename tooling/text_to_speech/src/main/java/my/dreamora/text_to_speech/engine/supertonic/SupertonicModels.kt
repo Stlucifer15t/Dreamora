@@ -50,6 +50,13 @@ object SupertonicModels {
 
     private const val ORG = "supertone-oss-archive"
 
+    val SUPERTONIC_3_LANGS: Set<String> = setOf(
+        "en", "ko", "ja", "ar", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hi", "hr",
+        "hu", "id", "it", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi", "na",
+    )
+
+    val SUPERTONIC_2_LANGS: Set<String> = setOf("en", "ko", "es", "pt", "fr")
+
     /** Supertonic 3: ~99M params, 31 languages, expression tags. v2-compatible ONNX interface. */
     val SUPERTONIC_3 = TtsModelSpec(
         engineId = TtsEngineId.SUPERTONIC_3,
@@ -113,11 +120,4 @@ object SupertonicModels {
         val repo = spec.sourceUrl.substringAfterLast('/')
         return "https://huggingface.co/$ORG/$repo/resolve/${spec.revision}/$remotePath"
     }
-
-    val SUPERTONIC_3_LANGS: Set<String> = setOf(
-        "en", "ko", "ja", "ar", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hi", "hr",
-        "hu", "id", "it", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "tr", "uk", "vi", "na",
-    )
-
-    val SUPERTONIC_2_LANGS: Set<String> = setOf("en", "ko", "es", "pt", "fr")
 }
