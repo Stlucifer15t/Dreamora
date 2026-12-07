@@ -15,4 +15,9 @@ dependencies {
     implementation(libs.test.junit)
 
     implementation(libs.timber)
+
+    // On-device Supertonic inference + model download + JSON. Optional engine; system TTS needs none of this.
+    implementation(libs.onnxruntime.android)
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
 }

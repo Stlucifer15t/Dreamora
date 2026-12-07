@@ -34,6 +34,7 @@ import my.dreamora.text_to_speech.AppTtsEngine
 import my.dreamora.text_to_speech.TextToSpeechManager
 import my.dreamora.text_to_speech.Utterance
 import my.dreamora.text_to_speech.VoiceData
+import my.dreamora.text_to_speech.VoiceRanker
 
 @Stable
 internal data class TextToSpeechSettingData(
@@ -286,9 +287,26 @@ internal class ReaderTextToSpeech(
                 manager.trySetVoicePitch(getPreferredVoicePitch())
                 manager.trySetVoiceSpeed(getPreferredVoiceSpeed())
 
-                val preferredVoiceId = getPreferredVoiceId()
                 val preferredEngine = getPreferredVoiceEngine()
                 val currentEngine = manager.getCurrentEnginePackage()
+
+                // When the user hasn't chosen a voice, pick the best installed one instead of
+                // keeping whatever robotic default the engine loaded. Explicit choices are untouched;
+                // no text or rendering changes. Ranking uses only facts Android reports.
+                val preferredVoiceId = getPreferredVoiceId().ifBlank {
+                    VoiceRanker.pickBest(
+                        voices = manager.availableVoices.map {
+                            VoiceRanker.Candidate(
+                                id = it.id,
+                                language = it.language,
+                                needsInternet = it.needsInternet,
+                                quality = it.quality,
+                                enginePackage = it.enginePackage,
+                            )
+                        },
+                        localeTag = java.util.Locale.getDefault().toLanguageTag(),
+                    ).orEmpty()
+                }
 
                 // Ищем голос в availableVoices — там все движки с правильным enginePackage
                 val voiceData = manager.availableVoices.find { it.id == preferredVoiceId }
@@ -300,7 +318,7 @@ internal class ReaderTextToSpeech(
                         enginePackage = targetEngine,
                         voiceId = preferredVoiceId
                     )
-                } else {
+                } else if (preferredVoiceId.isNotEmpty()) {
                     manager.trySetVoiceById(preferredVoiceId)
                 }
             }
