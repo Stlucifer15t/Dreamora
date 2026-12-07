@@ -19,7 +19,7 @@ class VoiceRankerTest {
         assertEquals("robotic", VoiceRanker.pickBest(voices, "en-US", currentlyChosenId = "robotic"))
     }
 
-    @Test fun `empty list returns null; no invented voices`() {
+    @Test fun `empty list returns null - no invented voices`() {
         assertNull(VoiceRanker.pickBest(emptyList(), "en-US"))
     }
 
