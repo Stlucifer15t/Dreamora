@@ -94,7 +94,7 @@ object NarrationPreprocessor {
         val para = StringBuilder()
 
         fun flushParagraph() {
-            val text = para.toString().removeDecorative().trim()
+            val text = removeDecorative(para.toString()).trim()
             para.setLength(0)
             if (text.isBlank()) return
             val spoken = text.replace(BRACKETED_NONSPEECH, " ").trim()
