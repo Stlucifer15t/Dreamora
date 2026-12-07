@@ -71,7 +71,7 @@ class GoogleCloudTtsEngineMappingTest {
     }
     @Test fun `volume multiplier to dB`() {
         assertEquals(0f, GoogleCloudTtsEngine.volumeMultiplierToGainDb(1f), 1e-4f)
-        assertEquals(6f, GoogleCloudTtsEngine.volumeMultiplierToGainDb(2f), 1e-3f)   // +6dB = 2x amplitude
+        assertEquals(6.0206f, GoogleCloudTtsEngine.volumeMultiplierToGainDb(2f), 1e-3f)   // +6dB = 2x amplitude
         assertEquals(-96f, GoogleCloudTtsEngine.volumeMultiplierToGainDb(0f), 1e-4f)
         assertTrue(GoogleCloudTtsEngine.volumeMultiplierToGainDb(99f) <= 16f)
     }
