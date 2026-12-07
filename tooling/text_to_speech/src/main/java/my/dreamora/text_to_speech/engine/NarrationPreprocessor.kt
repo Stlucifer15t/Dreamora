@@ -43,6 +43,8 @@ object NarrationPreprocessor {
 
     private val EXPRESSION_TAG = Regex("<(/?)([A-Za-z][A-Za-z0-9_-]*)>")
     private val SCENE_BREAK = Regex("^\\s*(?:\\*\\s*){3,}.*$|^\\s*(?:[-–—_=#~•·]\\s*){3,}.*$")
+    /** A single separator line: `***`, `---`, `___`, `===`, `###`, `~~~`, `···`, etc. */
+    private val SCENE_BREAK_LINE = Regex("^\\s*(?:(?:\\*|[-–—_=#~•·])\\s*){3,}$")
     private val LEADING_DECORATION = Regex("^\\s*[\\-=*_~+#·•°]{3,}\\s*")
     private val TRAILING_DECORATION = Regex("\\s*[\\-=*_~+#·•°]{3,}\\s*$")
 
@@ -86,33 +88,38 @@ object NarrationPreprocessor {
 
     /** Split a chapter/paragraph block into narrated segments with sensible pauses. */
     fun segment(raw: String, scenePauseMs: Int = 700, paragraphPauseMs: Int = 350): List<Segment> {
-        val cleaned = removeDecorative(raw)
-        if (cleaned.isBlank()) return emptyList()
-        if (SCENE_BREAK.matches(cleaned)) return listOf(Segment(Segment.Kind.SCENE_BREAK, "", scenePauseMs))
+        if (raw.isBlank()) return emptyList()
 
-        val noNonspeech = cleaned.replace(BRACKETED_NONSPEECH, " ").trim()
-        if (noNonspeech.isBlank()) return emptyList()
-
-        // paragraphs
-        val paragraphs = noNonspeech.split(Regex("\\n\\s*\\n|\\n{2,}")).map { it.trim() }.filter { it.isNotBlank() }
         val out = ArrayList<Segment>()
-        paragraphs.forEachIndexed { pi, para ->
-            val isDialogue = isDialogue(para)
+        val para = StringBuilder()
+
+        fun flushParagraph() {
+            val text = para.toString().removeDecorative().trim()
+            para.setLength(0)
+            if (text.isBlank()) return
+            val spoken = text.replace(BRACKETED_NONSPEECH, " ").trim()
+            if (spoken.isBlank()) return
+            val isDialogue = isDialogue(spoken)
             val kind = when {
-                isDialogue && para.endsWith("?") -> Segment.Kind.QUESTION
-                isDialogue && para.endsWith("!") -> Segment.Kind.EXCLAMATION
-                isDialogue && looksWhispered(para) -> Segment.Kind.WHISPER
+                isDialogue && spoken.endsWith("?") -> Segment.Kind.QUESTION
+                isDialogue && spoken.endsWith("!") -> Segment.Kind.EXCLAMATION
+                isDialogue && looksWhispered(spoken) -> Segment.Kind.WHISPER
                 isDialogue -> Segment.Kind.DIALOGUE
-                para.endsWith("?") -> Segment.Kind.QUESTION
-                para.endsWith("!") -> Segment.Kind.EXCLAMATION
+                spoken.endsWith("?") -> Segment.Kind.QUESTION
+                spoken.endsWith("!") -> Segment.Kind.EXCLAMATION
                 else -> Segment.Kind.NARRATION
             }
-            out += Segment(kind, para, paragraphPauseMs)
-            // scene break between paragraphs when a separator line sits between
-            if (pi < paragraphs.size - 1) {
-                // nothing extra; paragraph pause already applied
+            out += Segment(kind, spoken, paragraphPauseMs)
+        }
+
+        for (line in raw.lines()) {
+            when {
+                SCENE_BREAK_LINE.matches(line) -> { flushParagraph(); out += Segment(Segment.Kind.SCENE_BREAK, "", scenePauseMs) }
+                line.isBlank() -> flushParagraph()
+                else -> { if (para.isNotEmpty()) para.append('\n'); para.append(line) }
             }
         }
+        flushParagraph()
         return out
     }
 

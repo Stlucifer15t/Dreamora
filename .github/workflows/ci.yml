@@ -85,6 +85,12 @@ jobs:
             :features:settings:testDebugUnitTest \
             --stacktrace --console=plain --continue 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
 
+      - name: Unit tests (TTS)
+        run: |
+          set -o pipefail
+          ./gradlew :tooling:text_to_speech:testDebugUnitTest \
+            --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
+
       - name: Unit tests (Lua source reviews and book status)
         # Runs real Lua scripts through LuaSourceAdapter: optional getBookReviews /
         # getBookStatus contracts, item mapping, clamping and errors. Filtered on purpose:
