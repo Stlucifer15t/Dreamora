@@ -91,6 +91,23 @@ jobs:
           ./gradlew :tooling:text_to_speech:testDebugUnitTest \
             --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
 
+      - name: Supertonic model cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/supertonic-models
+          key: supertonic-weights-${{ hashFiles('tooling/text_to_speech/**/SupertonicModels.kt') }}
+
+      - name: Supertonic live inference (host CPU)
+        if: github.event_name != 'pull_request'
+        env:
+          SUPERTONIC_SMOKE_MODELS: ${{ runner.temp }}/supertonic-models
+        run: |
+          set -o pipefail
+          ./gradlew :tooling:text_to_speech:testDebugUnitTest \
+            --tests '*SupertonicInferenceTest' \
+            --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
+
       - name: Unit tests (Lua source reviews and book status)
         # Runs real Lua scripts through LuaSourceAdapter: optional getBookReviews /
         # getBookStatus contracts, item mapping, clamping and errors. Filtered on purpose:

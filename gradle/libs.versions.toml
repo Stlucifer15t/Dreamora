@@ -201,6 +201,7 @@ kotlin-compose-gradlePlugin = { group = "org.jetbrains.kotlin", name = "compose-
 ksp-gradlePlugin = { group = "com.google.devtools.ksp", name = "com.google.devtools.ksp.gradle.plugin", version.ref = "ksp" }
 # ONNX Runtime (Android) for on-device Supertonic inference. CPU-only; GPU not supported by the published model.
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version = "1.24.1" }
+onnxruntime-jvm = { module = "com.microsoft.onnxruntime:onnxruntime", version = "1.24.1" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "plugin-agp" }

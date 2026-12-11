@@ -1,223 +1,194 @@
 package my.dreamora.text_to_speech.engine.supertonic
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import my.dreamora.text_to_speech.engine.TtsEngineException
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
 
-/**
- * Downloads, verifies, stores and deletes TTS model files. Pure-Kotlin core with an injected
- * [Downloader] so it is unit-testable; no duplicate downloads, resume on interrupted downloads,
- * integrity check, storage check, individual deletion.
- *
- * Layout: `<root>/<versionKey>/<name>`, temp `<name>.part`, sidecar `<name>.sha256`.
- * A model is "complete" only when every required file exists, is non-empty, size matches when
- * known, and its recorded sha256 still matches.
- */
+/** Stores each pinned model in app-private storage. Only verified files are promoted from .part. */
 class TtsModelManager(
     private val rootDir: File,
     private val downloader: Downloader,
-    /** Extra headroom required beyond the model itself. */
-    private val storageHeadroomBytes: Long = 16L * 1024 * 1024,
 ) {
-    private val downloadMutex = Mutex()
+    private val fileLock = Mutex()
 
-    /** Injected transport. `dest` receives bytes appended at `resumeFrom`. Returns total bytes written to dest. */
     fun interface Downloader {
-        /** Download [url] into [dest]. When [resumeFrom] > 0 resume; implementations should truncate when starting fresh. */
-        suspend fun download(url: String, dest: File, resumeFrom: Long): Unit
+        suspend fun download(url: String, partial: File, size: Long, onProgress: (Long) -> Unit)
     }
 
-    data class Progress(val fileName: String, val bytesDownloaded: Long, val totalBytes: Long?, val fileIndex: Int, val fileCount: Int)
+    fun modelDir(spec: TtsModelSpec): File = File(rootDir, "${spec.versionKey}-${spec.revision}")
 
-    sealed class DownloadResult {
-        data class Success(val modelDir: File) : DownloadResult()
-        data class Failure(val message: String, val cause: Throwable? = null) : DownloadResult()
-    }
+    fun isModelComplete(spec: TtsModelSpec): Boolean =
+        readyFile(spec).isFile && spec.files.all { File(modelDir(spec), it.name).length() == it.sizeBytes }
 
-    fun modelDir(spec: TtsModelSpec): File = File(rootDir, spec.versionKey)
-    fun tempDir(spec: TtsModelSpec): File = File(rootDir, spec.versionKey + ".part")
-
-    fun isModelComplete(spec: TtsModelSpec): Boolean {
-        val dir = modelDir(spec)
-        if (!dir.isDirectory) return false
-        val all = spec.files.map { it.name } + spec.voices.map { File(it.remotePath).name }
-        return all.all { name -> checkFile(dir, name) }
-    }
-
-    private fun checkFile(dir: File, name: String): Boolean {
-        val f = File(dir, name)
-        if (!f.isFile || f.length() == 0L) return false
-        val sidecar = File(dir, "$name.sha256")
-        if (sidecar.isFile) {
-            val recorded = runCatching { sidecar.readText().trim() }.getOrNull() ?: return true
-            if (recorded.isNotEmpty() && !recorded.equals(sha256(f), ignoreCase = true)) return false
+    suspend fun verifyIntegrity(spec: TtsModelSpec): Boolean = withContext(Dispatchers.IO) {
+        fileLock.withLock {
+            isModelComplete(spec) && spec.files.all { it.matches(File(modelDir(spec), it.name)) }
         }
-        return true
     }
 
-    fun downloadedBytes(spec: TtsModelSpec): Long {
-        val dir = modelDir(spec)
-        if (!dir.isDirectory) return 0
-        return dir.listFiles()?.filter { !it.name.endsWith(".sha256") }?.sumOf { it.length() } ?: 0
+    suspend fun bytesStored(spec: TtsModelSpec): Long = withContext(Dispatchers.IO) {
+        spec.files.sumOf { asset ->
+            val dir = modelDir(spec)
+            (File(dir, asset.name).length() + File(dir, "${asset.name}.part").length())
+                .coerceAtMost(asset.sizeBytes)
+        }
     }
 
-    fun usedStorageBytes(): Long = rootDir.listFiles()?.sumOf { dir -> dir.listFiles()?.sumOf { it.length() } ?: 0L } ?: 0L
-
-    /** Required free space for downloading [spec], considering already-downloaded bytes. */
-    fun requiredFreeBytes(spec: TtsModelSpec): Long {
-        val remaining = (spec.totalBytes - downloadedBytes(spec)).coerceAtLeast(0)
-        return remaining + storageHeadroomBytes
+    suspend fun availableBytes(): Long = withContext(Dispatchers.IO) {
+        (rootDir.takeIf(File::isDirectory) ?: rootDir.parentFile)?.usableSpace ?: 0L
     }
 
-    fun deleteModel(spec: TtsModelSpec): Boolean {
-        val dir = modelDir(spec)
-        val tmp = tempDir(spec)
-        val ok1 = !dir.exists() || dir.deleteRecursively()
-        val ok2 = !tmp.exists() || tmp.deleteRecursively()
-        return ok1 && ok2
+    suspend fun deleteModel(spec: TtsModelSpec): Boolean = withContext(Dispatchers.IO) {
+        fileLock.withLock {
+            readyFile(spec).delete()
+            modelDir(spec).deleteRecursively()
+        }
     }
 
-    /** Re-verify integrity of a downloaded model. */
-    fun verifyIntegrity(spec: TtsModelSpec): Boolean = isModelComplete(spec)
+    /** Returns the installed directory. Cancellation retains verified and partial files for retry. */
+    suspend fun downloadModel(spec: TtsModelSpec, onProgress: (Long) -> Unit = {}): File =
+        withContext(Dispatchers.IO) {
+            fileLock.withLock {
+                val dir = modelDir(spec)
+                if (isModelComplete(spec)) return@withLock dir
+                if (!dir.mkdirs() && !dir.isDirectory) throw IOException("Could not create the model folder")
+                readyFile(spec).delete()
 
-    /**
-     * Download every file. Resumes `.part` files; skips files already complete. Re-validates
-     * size + sha256; on corrupt output retries once from scratch. No duplicate concurrent
-     * downloads for the same model.
-     */
-    suspend fun downloadModel(
+                var verifiedBytes = 0L
+                for (asset in spec.files) {
+                    ensureActive()
+                    val target = File(dir, asset.name)
+                    if (!asset.matches(target)) {
+                        if (target.exists() && !target.delete()) throw IOException("Could not replace ${asset.name}")
+                        val partial = File(dir, "${asset.name}.part")
+                        installFile(spec, asset, partial, target) { onProgress(verifiedBytes + it) }
+                    }
+                    verifiedBytes += asset.sizeBytes
+                    onProgress(verifiedBytes)
+                }
+                readyFile(spec).writeText(spec.revision)
+                dir
+            }
+        }
+
+    private suspend fun installFile(
         spec: TtsModelSpec,
-        onProgress: (Progress) -> Unit = {},
-    ): DownloadResult = withContext(Dispatchers.IO) {
-        downloadMutex.withLock {
-            if (isModelComplete(spec)) return@withLock DownloadResult.Success(modelDir(spec))
-
-            // storage check
-            val free = rootDir.parentFile?.usableSpace ?: rootDir.usableSpace
-            if (free in 1 until requiredFreeBytes(spec)) {
-                return@withLock DownloadResult.Failure(
-                    TtsEngineException.InsufficientStorage("need ~${requiredFreeBytes(spec)} bytes, have $free").message!!
-                )
+        asset: TtsModelFile,
+        partial: File,
+        target: File,
+        onProgress: (Long) -> Unit,
+    ) {
+        repeat(2) {
+            if (partial.length() !in 0..asset.sizeBytes) partial.delete()
+            if (partial.length() < asset.sizeBytes) {
+                val bytesNeeded = asset.sizeBytes - partial.length()
+                if (availableBytes() < bytesNeeded + STORAGE_HEADROOM_BYTES) {
+                    throw TtsEngineException.InsufficientStorage("Not enough space to finish the model download")
+                }
+                downloader.download(SupertonicModels.resolveUrl(spec, asset.remotePath), partial, asset.sizeBytes, onProgress)
             }
+            // A short response is resumable. Preserve it instead of starting again from zero.
+            if (partial.length() < asset.sizeBytes) throw IOException("Incomplete download for ${asset.name}")
+            if (asset.matches(partial)) {
+                Files.move(partial.toPath(), target.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+                return
+            }
+            if (!partial.delete()) throw IOException("Could not discard invalid ${asset.name}")
+        }
+        throw TtsEngineException.ModelCorrupt("Checksum mismatch for ${asset.name}")
+    }
 
-            val tmp = tempDir(spec).apply { mkdirs() }
-            val finalDir = modelDir(spec).apply { mkdirs() }
+    private fun readyFile(spec: TtsModelSpec): File = File(modelDir(spec), ".verified")
 
-            val downloads = buildList {
-                spec.files.forEach { add(Triple(it.name, SupertonicModels.resolveUrl(spec, it.remotePath), it.sizeBytes)) }
-                spec.voices.forEach { v ->
-                    val name = File(v.remotePath).name
-                    add(Triple(name, SupertonicModels.resolveUrl(spec, v.remotePath), v.sizeBytes))
-                }
-            }.distinctBy { it.first }
-
-            try {
-                downloads.forEachIndexed { index, (name, url, expectedSize) ->
-                    // already complete in final dir?
-                    val finalFile = File(finalDir, name)
-                    if (finalFile.isFile && finalFile.length() > 0 && (expectedSize == null || finalFile.length() == expectedSize)) {
-                        onProgress(Progress(name, finalFile.length(), expectedSize, index, downloads.size))
-                        return@forEachIndexed
-                    }
-
-                    val partFile = File(tmp, "$name.part")
-                    var attempt = 0
-                    while (true) {
-                        attempt++
-                        val resumeFrom = if (partFile.isFile) partFile.length() else 0L
-                        onProgress(Progress(name, resumeFrom, expectedSize, index, downloads.size))
-                        try {
-                            downloader.download(url, partFile, resumeFrom)
-                        } catch (t: Throwable) {
-                            if (t is kotlinx.coroutines.CancellationException) throw t
-                            // leave .part for resume; surface failure
-                            return@withLock DownloadResult.Failure("download failed for $name: ${t.message}", t)
-                        }
-
-                        // validate
-                        if (!partFile.isFile || partFile.length() == 0L) {
-                            if (attempt >= 2) return@withLock DownloadResult.Failure("empty download for $name")
-                            partFile.delete(); continue
-                        }
-                        if (expectedSize != null && partFile.length() != expectedSize) {
-                            if (attempt >= 2) {
-                                partFile.delete()
-                                return@withLock DownloadResult.Failure("size mismatch for $name: got ${partFile.length()}, want $expectedSize")
-                            }
-                            partFile.delete(); continue // retry from scratch
-                        }
-                        break
-                    }
-
-                    // atomic move + sha256 sidecar
-                    val target = File(finalDir, name)
-                    if (target.exists()) target.delete()
-                    if (!partFile.renameTo(target)) {
-                        partFile.copyTo(target, overwrite = true); partFile.delete()
-                    }
-                    File(finalDir, "$name.sha256").writeText(sha256(target))
-                    onProgress(Progress(name, target.length(), expectedSize, index, downloads.size))
-                }
-
-                if (!isModelComplete(spec)) {
-                    return@withLock DownloadResult.Failure("model incomplete after download")
-                }
-                tmp.deleteRecursively()
-                DownloadResult.Success(finalDir)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: TtsEngineException) {
-                DownloadResult.Failure(e.message ?: "error", e)
-            } catch (e: IOException) {
-                DownloadResult.Failure("io error: ${e.message}", e)
+    private suspend fun TtsModelFile.matches(file: File): Boolean {
+        if (!file.isFile || file.length() != sizeBytes) return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                coroutineContext.ensureActive()
+                val count = input.read(buffer)
+                if (count == -1) break
+                digest.update(buffer, 0, count)
             }
         }
+        return digest.digest().joinToString("") { "%02x".format(it) } == sha256
     }
 
     companion object {
-        fun sha256(file: File): String {
-            val md = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buf = ByteArray(1 shl 16)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n <= 0) break
-                    md.update(buf, 0, n)
-                }
-            }
-            return md.digest().joinToString("") { "%02x".format(it) }
-        }
+        const val STORAGE_HEADROOM_BYTES = 16L * 1024 * 1024
+        private val contentRange = Regex("bytes (\\d+)-(\\d+)/(\\d+)")
 
-        /** OkHttp-backed downloader with HTTP Range resume. Never sends credentials. */
-        fun okHttpDownloader(client: okhttp3.OkHttpClient): Downloader = Downloader { url, dest, resumeFrom ->
-            val requestBuilder = okhttp3.Request.Builder().url(url).header("User-Agent", "NoveLA-TTS/1.0")
-            if (resumeFrom > 0 && dest.isFile) {
-                requestBuilder.header("Range", "bytes=$resumeFrom-")
-            } else {
-                dest.delete()
-            }
-            client.newCall(requestBuilder.build()).execute().use { response ->
-                if (response.code == 416) return@Downloader // range not satisfiable: already have it
-                if (!response.isSuccessful) throw TtsEngineException.DownloadFailed("HTTP ${response.code} for $url")
-                val body = response.body
-                val append = resumeFrom > 0 && response.code == 206
-                if (!append) { dest.delete() }
-                RandomAccessFile(dest, "rw").use { raf ->
-                    if (append) raf.seek(resumeFrom) else raf.setLength(0)
-                    body.byteStream().use { input ->
-                        val buf = ByteArray(1 shl 16)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n <= 0) break
-                            raf.write(buf, 0, n)
+        fun okHttpDownloader(client: OkHttpClient): Downloader = Downloader { url, partial, size, onProgress ->
+            coroutineScope {
+                val offset = partial.length()
+                val request = Request.Builder().url(url).header("Accept-Encoding", "identity").apply {
+                    if (offset > 0) header("Range", "bytes=$offset-")
+                }.build()
+                val call = client.newCall(request)
+                val cancelCall = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        call.cancel()
+                    }
+                }
+                try {
+                    withContext(Dispatchers.IO) {
+                        call.execute().use { response ->
+                            val start = when (response.code) {
+                                200 -> 0L // CDN ignored Range; overwrite the partial file.
+                                206 -> {
+                                    val range = contentRange.matchEntire(response.header("Content-Range").orEmpty())
+                                    if (range == null || range.groupValues[1].toLongOrNull() != offset ||
+                                        range.groupValues[2].toLongOrNull() != size - 1 ||
+                                        range.groupValues[3].toLongOrNull() != size
+                                    ) throw IOException("Unexpected byte range")
+                                    offset
+                                }
+                                else -> throw IOException("Model server returned HTTP ${response.code}")
+                            }
+                            val length = response.body.contentLength()
+                            if (length >= 0 && length != size - start) throw IOException("Unexpected file length")
+                            RandomAccessFile(partial, "rw").use { output ->
+                                output.setLength(start)
+                                output.seek(start)
+                                response.body.byteStream().use { input ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    var written = start
+                                    onProgress(written)
+                                    while (true) {
+                                        ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count == -1) break
+                                        if (written + count > size) throw IOException("Model response exceeded the pinned size")
+                                        output.write(buffer, 0, count)
+                                        written += count
+                                        onProgress(written)
+                                    }
+                                }
+                            }
                         }
                     }
+                } finally {
+                    cancelCall.cancel()
                 }
             }
         }

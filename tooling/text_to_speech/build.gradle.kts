@@ -12,12 +12,20 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
 
-    implementation(libs.test.junit)
+    testImplementation(libs.test.junit)
 
     implementation(libs.timber)
 
-    // On-device Supertonic inference + model download + JSON. Optional engine; system TTS needs none of this.
     implementation(libs.onnxruntime.android)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+
+    // Host CPU verification uses the matching desktop JNI binaries. Never packaged into the APK.
+    if (providers.environmentVariable("SUPERTONIC_SMOKE_MODELS").isPresent) {
+        testRuntimeOnly(libs.onnxruntime.jvm)
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    inputs.property("supertonicSmoke", providers.environmentVariable("SUPERTONIC_SMOKE_MODELS").orElse(""))
 }

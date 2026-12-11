@@ -12,17 +12,16 @@ package my.dreamora.text_to_speech.engine
  */
 object NarrationPreprocessor {
 
-    const val VERSION = "narration-1"
+    const val VERSION = "narration-2"
 
     /** Supertonic 3 inline expression tags. Not stripped before model expression processing. */
     val SUPERTONIC_3_EXPRESSION_TAGS: Set<String> = setOf(
         "laugh", "breath", "sigh",
-        // Supertonic documents 10 tags; unknown ones are left untouched for the model.
     )
 
     /** What an engine can do with source expression tags. */
     enum class ExpressionPolicy {
-        /** Keep `<tag>` markers untouched (Supertonic 3). */
+        /** Keep verified Supertonic 3 expression tags. */
         PRESERVE,
 
         /** Remove `<tag>` markers but keep the surrounding words (Supertonic 2 / system / cloud). */
@@ -41,8 +40,7 @@ object NarrationPreprocessor {
         enum class Kind { NARRATION, DIALOGUE, QUESTION, EXCLAMATION, WHISPER, SCENE_BREAK, PARAGRAPH, HEADING }
     }
 
-    private val EXPRESSION_TAG = Regex("<(/?)([A-Za-z][A-Za-z0-9_-]*)>")
-    private val SCENE_BREAK = Regex("^\\s*(?:\\*\\s*){3,}.*$|^\\s*(?:[-–—_=#~•·]\\s*){3,}.*$")
+    private val EXPRESSION_TAG = Regex("<(/?)([A-Za-z][A-Za-z0-9_-]*)(?:\\s+[^<>]*)?/?>")
     /** A single separator line: `***`, `---`, `___`, `===`, `###`, `~~~`, `···`, etc. */
     private val SCENE_BREAK_LINE = Regex("^\\s*(?:(?:\\*|[-–—_=#~•·])\\s*){3,}$")
     private val LEADING_DECORATION = Regex("^\\s*[\\-=*_~+#·•°]{3,}\\s*")
@@ -72,7 +70,11 @@ object NarrationPreprocessor {
      * something the model wasn't trained on; nothing new is added.
      */
     fun applyExpressionPolicy(text: String, policy: ExpressionPolicy): String = when (policy) {
-        ExpressionPolicy.PRESERVE -> text
+        ExpressionPolicy.PRESERVE -> EXPRESSION_TAG.replace(text) { match ->
+            if (match.value == "<${match.groupValues[2]}>" && match.groupValues[2] in SUPERTONIC_3_EXPRESSION_TAGS) {
+                match.value
+            } else ""
+        }
         ExpressionPolicy.STRIP -> stripExpressionTags(text)
         ExpressionPolicy.CONVERT_TO_SSML -> convertExpressionToSsml(stripExpressionTags(text))
     }
@@ -221,24 +223,23 @@ object NarrationPreprocessor {
         var t = normalizeTypography(raw)
         t = removeDecorative(t)
         t = t.replace(BRACKETED_NONSPEECH, " ")
-        // Protect expression tags from typography/abbrev processing by processing around them.
-        val protectedTags = ArrayList<String>()
-        val withoutTags = t.replace(EXPRESSION_TAG) { m ->
-            protectedTags += m.value
-            "\u0000" + (protectedTags.size - 1) + "\u0000"
+        // Apply language-specific transformations only to text between tags.
+        fun spoken(value: String): String {
+            val abbreviations = if (expandAbbreviations) expandAbbreviations(value) else value
+            val expanded = if (expandNumbers) expandNumbers(abbreviations) else abbreviations
+            return applyPronunciation(expanded, pronunciation)
         }
-        var work = if (expandAbbreviations) expandAbbreviations(withoutTags) else withoutTags
-        if (expandNumbers) work = expandNumbers(work)
-        work = applyPronunciation(work, pronunciation)
-        // restore tags
-        work = work.replace(Regex("\u0000(\\d+)\u0000")) { m ->
-            protectedTags.getOrNull(m.groupValues[1].toInt()) ?: m.value
+        val work = buildString {
+            var start = 0
+            for (match in EXPRESSION_TAG.findAll(t)) {
+                append(spoken(t.substring(start, match.range.first)))
+                append(match.value)
+                start = match.range.last + 1
+            }
+            append(spoken(t.substring(start)))
         }
-        work = applyExpressionPolicy(work, expressionPolicy)
-        // tidy spacing without breaking punctuation
-        work = work.replace(Regex("[ \\t]+"), " ")
+        return applyExpressionPolicy(work, expressionPolicy).replace(Regex("[ \\t]+"), " ")
             .replace(Regex(" +([,.!?;:])"), "$1")
             .trim()
-        return work
     }
 }
