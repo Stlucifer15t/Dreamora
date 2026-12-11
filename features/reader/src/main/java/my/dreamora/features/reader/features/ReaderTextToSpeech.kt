@@ -568,6 +568,7 @@ internal class ReaderTextToSpeech(
     private suspend fun readChapterStartingFromChapterItemPosition(
         chapterIndex: Int,
         chapterItemPosition: Int,
+        resumeSentence: Boolean = false,
     ) = withContext(Dispatchers.Main.immediate) {
         Timber.d("TTS-JUMP readChapterStartingFromChapterItemPosition: ($chapterIndex,$chapterItemPosition)")
         val itemIndex = indexOfReaderItem(
@@ -583,13 +584,15 @@ internal class ReaderTextToSpeech(
         }
         readChapterStartingFromItemIndex(
             itemIndex = itemIndex,
-            chapterIndex = chapterIndex
+            chapterIndex = chapterIndex,
+            resumeSentence = resumeSentence,
         )
     }
 
     suspend fun readChapterStartingFromItemIndex(
         itemIndex: Int,
         chapterIndex: Int,
+        resumeSentence: Boolean = false,
     ) = withContext(Dispatchers.Main.immediate) {
         if (!state.isPlaying.value) return@withContext
         val nextItems = getChapterNextItems(
@@ -611,7 +614,7 @@ internal class ReaderTextToSpeech(
             )
         )
 
-        nextItems.forEach(::speakItem)
+        nextItems.forEachIndexed { index, item -> speakItem(item, resumeSentence && index == 0) }
     }
 
     private fun scrollToActiveItem() {
@@ -735,7 +738,8 @@ internal class ReaderTextToSpeech(
                 coroutineScope.launch {
                     readChapterStartingFromChapterItemPosition(
                         chapterIndex = state.itemPos.chapterIndex,
-                        chapterItemPosition = state.itemPos.chapterItemPosition
+                        chapterItemPosition = state.itemPos.chapterItemPosition,
+                        resumeSentence = true,
                     )
                 }
             } else {
@@ -998,7 +1002,8 @@ internal class ReaderTextToSpeech(
             if (currentState.itemPos.chapterIndex >= 0) {
                 readChapterStartingFromChapterItemPosition(
                     chapterIndex = currentState.itemPos.chapterIndex,
-                    chapterItemPosition = currentState.itemPos.chapterItemPosition
+                    chapterItemPosition = currentState.itemPos.chapterItemPosition,
+                    resumeSentence = true,
                 )
             } else {
                 startReadingFromFirstVisibleItem.emit(Unit)
@@ -1024,7 +1029,7 @@ internal class ReaderTextToSpeech(
             quantity = quantity
         )
         if (nextItems.isEmpty()) return
-        nextItems.forEach(::speakItem)
+        nextItems.forEach { speakItem(it) }
     }
 
     private fun getChapterNextItems(
@@ -1069,14 +1074,14 @@ internal class ReaderTextToSpeech(
         }
     }
 
-    private fun speakItem(item: ReaderItem) {
+    private fun speakItem(item: ReaderItem, resumeSentence: Boolean = false) {
         when (item) {
             is ReaderItem.Text -> {
                 val displayText = ttsText(item)
                 if (isOnlyDecorators(displayText)) return
                 val utterance = TextSynthesis(itemPos = item, playState = Utterance.PlayState.PLAYING)
                 playbackNarration?.let { profile ->
-                    manager.speakGenerated(narrationRuntime, profile, displayText, utterance) { error ->
+                    manager.speakGenerated(narrationRuntime, profile, displayText, utterance, resumeSentence) { error ->
                         Timber.w(error, "Reader narration failed")
                         setPlaying(false)
                         android.widget.Toast.makeText(context, narrationError(error), android.widget.Toast.LENGTH_LONG).show()

@@ -234,18 +234,24 @@ class TextToSpeechManager<T : Utterance<T>>(
     private val generatedLock = Any()
     private var generatedQueue: SynthesizedSpeechQueue<T>? = null
     private var generation = 0L
+    private data class GeneratedPosition(val utteranceId: String, val sourceText: String, val offset: Int)
+    private var generatedPosition: GeneratedPosition? = null
 
     fun speakGenerated(
         runtime: NarrationRuntime,
         profile: NarrationVoice,
         text: String,
         item: T,
+        resumeSentence: Boolean,
         onError: (Exception) -> Unit,
     ) {
         synchronized(generatedLock) {
             val queue = generatedQueue ?: createGeneratedQueue(runtime, onError).also { generatedQueue = it }
+            val start = generatedPosition?.takeIf {
+                resumeSentence && it.utteranceId == item.utteranceId && it.sourceText == text
+            }?.offset ?: 0
             _queueList[item.utteranceId] = item
-            queue.enqueue(text, item, profile)
+            queue.enqueue(text, item, profile, start)
         }
     }
 
@@ -254,11 +260,12 @@ class TextToSpeechManager<T : Utterance<T>>(
         return SynthesizedSpeechQueue(
             scope = scope,
             runtime = runtime,
-            onChunkStart = { item, range, first ->
+            onChunkStart = { item, source, range, first ->
                 val started = synchronized(generatedLock) {
                     if (generation != session) null else {
                         val state = item.copyWithState(Utterance.PlayState.PLAYING)
                         if (first) currentActiveItemState.value = state
+                        generatedPosition = GeneratedPosition(item.utteranceId, source, range.first)
                         spokenWordRange.value = range
                         state.takeIf { first }
                     }
@@ -269,6 +276,7 @@ class TextToSpeechManager<T : Utterance<T>>(
                 val finished = synchronized(generatedLock) {
                     if (generation != session) null else {
                         _queueList.remove(item.utteranceId)
+                        generatedPosition = null
                         spokenWordRange.value = null
                         item.copyWithState(Utterance.PlayState.FINISHED).also { currentActiveItemState.value = it }
                     }
@@ -491,6 +499,7 @@ class TextToSpeechManager<T : Utterance<T>>(
      * не должен выглядеть как завершение очередной озвучки.
      */
     fun clearActiveItemState() {
+        synchronized(generatedLock) { generatedPosition = null }
         currentActiveItemState.value = initialItemState
     }
 

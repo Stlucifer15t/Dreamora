@@ -71,7 +71,7 @@
     <string name="narration_summary">Offline voices and audio settings</string>
     <string name="narration_engine">Narration engine</string>
     <string name="narration_system">Android system</string>
-    <string name="narration_automatic">Automatic · offline</string>
+    <string name="narration_automatic">Automatic</string>
     <string name="narration_voice">Voice</string>
     <string name="narration_test_voice">Test voice</string>
     <string name="narration_stop_preview">Stop preview</string>

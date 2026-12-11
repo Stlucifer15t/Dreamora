@@ -19,13 +19,14 @@ import my.dreamora.text_to_speech.engine.narrationChunks
 internal class SynthesizedSpeechQueue<T>(
     scope: CoroutineScope,
     runtime: NarrationRuntime,
-    onChunkStart: suspend (T, IntRange, Boolean) -> Unit,
+    onChunkStart: suspend (T, String, IntRange, Boolean) -> Unit,
     onItemFinished: suspend (T) -> Unit,
     onError: (Exception) -> Unit,
 ) {
-    private data class Request<T>(val text: String, val item: T, val profile: NarrationVoice)
+    private data class Request<T>(val text: String, val item: T, val profile: NarrationVoice, val start: Int)
     private data class Chunk<T>(
         val item: T,
+        val sourceText: String,
         val audio: TtsAudio? = null,
         val range: IntRange? = null,
         val first: Boolean = false,
@@ -37,10 +38,10 @@ internal class SynthesizedSpeechQueue<T>(
     private val job = scope.launch(Dispatchers.Default) {
         // A rendezvous boundary lets synthesis build only the next chunk while the current one plays.
         val chunks = flow {
-            for ((text, item, profile) in requests) {
-                val parts = narrationChunks(text, profile.voice.language).iterator()
+            for ((text, item, profile, start) in requests) {
+                val parts = narrationChunks(text, profile.voice.language).dropWhile { it.range.last < start }.iterator()
                 var first = true
-                if (!parts.hasNext()) emit(Chunk(item, last = true))
+                if (!parts.hasNext()) emit(Chunk(item, text, last = true))
                 while (parts.hasNext()) {
                     val part = parts.next()
                     val audio = try {
@@ -49,10 +50,10 @@ internal class SynthesizedSpeechQueue<T>(
                         throw error
                     } catch (error: Exception) {
                         // Let an already playing chunk finish before showing the next chunk's error.
-                        emit(Chunk(item, failure = error))
+                        emit(Chunk(item, text, failure = error))
                         return@flow
                     }
-                    emit(Chunk(item, audio, part.range, first = first, last = !parts.hasNext()))
+                    emit(Chunk(item, text, audio, part.range, first = first, last = !parts.hasNext()))
                     first = false
                 }
             }
@@ -63,7 +64,9 @@ internal class SynthesizedSpeechQueue<T>(
                 chunk.failure?.let { throw it }
                 if (chunk.audio != null && chunk.range != null) {
                     runtime.play(chunk.audio) {
-                        withContext(Dispatchers.Main.immediate) { onChunkStart(chunk.item, chunk.range, chunk.first) }
+                        withContext(Dispatchers.Main.immediate) {
+                            onChunkStart(chunk.item, chunk.sourceText, chunk.range, chunk.first)
+                        }
                     }
                 }
                 if (chunk.last) {
@@ -84,8 +87,8 @@ internal class SynthesizedSpeechQueue<T>(
         }
     }
 
-    fun enqueue(text: String, item: T, profile: NarrationVoice) {
-        requests.trySend(Request(text, item, profile))
+    fun enqueue(text: String, item: T, profile: NarrationVoice, start: Int) {
+        requests.trySend(Request(text, item, profile, start))
     }
 
     fun stop() {
