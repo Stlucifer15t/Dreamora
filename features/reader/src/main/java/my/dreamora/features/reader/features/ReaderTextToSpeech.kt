@@ -35,6 +35,9 @@ import my.dreamora.text_to_speech.TextToSpeechManager
 import my.dreamora.text_to_speech.Utterance
 import my.dreamora.text_to_speech.VoiceData
 import my.dreamora.text_to_speech.VoiceRanker
+import my.dreamora.text_to_speech.engine.NarrationRuntime
+import my.dreamora.text_to_speech.engine.NarrationVoice
+import my.dreamora.text_to_speech.engine.narrationError
 
 @Stable
 internal data class TextToSpeechSettingData(
@@ -69,6 +72,7 @@ internal data class TextToSpeechSettingData(
     val originalVoiceId: State<String>,
     val setOriginalVoiceId: (String) -> Unit,
     val spokenWordRange: State<IntRange?>,
+    val localNarration: State<NarrationVoice?> = mutableStateOf(null),
 )
 
 internal data class TextSynthesis(
@@ -82,6 +86,7 @@ internal data class TextSynthesis(
 internal class ReaderTextToSpeech(
     private val coroutineScope: CoroutineScope,
     private val context: Context,
+    private val narrationRuntime: NarrationRuntime,
     private val items: List<ReaderItem>,
     private val chapterLoadedFlow: Flow<ChapterLoaded>,
     customSavedVoices: State<List<VoicePredefineState>>,
@@ -122,6 +127,8 @@ internal class ReaderTextToSpeech(
     private val TRAILING_DECORATIVE = Regex("""\s*[$DECORATIVE_CHARS]{3,}$""")
 
     private val halfBuffer = 5
+    private val selectedNarration = mutableStateOf(narrationRuntime.resolve(narrationRuntime.settings.value))
+    private var playbackNarration: NarrationVoice? = null
     private val _originalVoiceId = mutableStateOf(getPreferredVoiceIdForOriginal())
     private var updateJob: Job? = null
     private val manager = TextToSpeechManager(
@@ -187,19 +194,23 @@ internal class ReaderTextToSpeech(
         } else 0
     }
 
+    private val effectiveSpeed = derivedStateOf {
+        selectedNarration.value?.voice?.speed ?: manager.voiceSpeed.floatValue
+    }
+
     val estimatedWpm = derivedStateOf {
-        val currentSpeed = manager.voiceSpeed.floatValue
+        val currentSpeed = effectiveSpeed.value
         (baseCharactersPerSecond.value * currentSpeed * 12.0f).toInt().coerceAtLeast(30)
     }
 
     val estimatedTotalSeconds = derivedStateOf {
-        val currentSpeed = manager.voiceSpeed.floatValue
+        val currentSpeed = effectiveSpeed.value
         val cps = baseCharactersPerSecond.value * currentSpeed
         if (cps > 0f) (chapterCharacterCount.value / cps).toInt() else 0
     }
 
     val estimatedRemainingSeconds = derivedStateOf {
-        val currentSpeed = manager.voiceSpeed.floatValue
+        val currentSpeed = effectiveSpeed.value
         val cps = baseCharactersPerSecond.value * currentSpeed
         if (cps > 0f) (remainingCharacterCount.value / cps).toInt() else 0
     }
@@ -247,7 +258,7 @@ internal class ReaderTextToSpeech(
             isChapterIndexValid(manager.currentActiveItemState.value.itemPos.chapterIndex)
         },
         voicePitch = manager.voicePitch,
-        voiceSpeed = manager.voiceSpeed,
+        voiceSpeed = effectiveSpeed,
         customSavedVoices = customSavedVoices,
         setCustomSavedVoices = setCustomSavedVoices,
         setVoiceId = ::setVoice,
@@ -275,12 +286,20 @@ internal class ReaderTextToSpeech(
             onOriginalVoiceChanged()
         },
         spokenWordRange = manager.spokenWordRange,
+        localNarration = selectedNarration,
     )
 
     val isActive = derivedStateOf { state.isThereActiveItem.value || state.isPlaying.value }
     val isSpeaking = derivedStateOf { state.isThereActiveItem.value && state.isPlaying.value }
 
     init {
+        coroutineScope.launch(Dispatchers.Main.immediate) {
+            narrationRuntime.settings.collect { options ->
+                val profile = narrationRuntime.resolve(options)
+                selectedNarration.value = profile
+                if (state.isPlaying.value && playbackNarration != profile) resumeFromCurrentState()
+            }
+        }
         coroutineScope.launch {
             // Ждём пока все голоса собраны (один раз при старте)
             manager.serviceLoadedFlow.take(1).collect {
@@ -370,7 +389,7 @@ internal class ReaderTextToSpeech(
     }
 
     private fun switchVoiceForMode() {
-        if (!getParallelEnabled()) return
+        if (playbackNarration != null || !getParallelEnabled()) return
         val targetVoiceId = when (getParallelOrder()) {
             "ORIGINAL_FIRST" -> getPreferredVoiceIdForOriginal()
             else -> getPreferredVoiceId()
@@ -450,7 +469,11 @@ internal class ReaderTextToSpeech(
         lifecycleLock.lock()
         try {
             Timber.d("start()")
-            claimMediaSession()
+            if (state.isPlaying.value) manager.stop()
+            playbackNarration = narrationRuntime.resolve(narrationRuntime.settings.value)
+            selectedNarration.value = playbackNarration
+            narrationRuntime.setReaderPlaying(this, true)
+            if (playbackNarration == null) claimMediaSession()
             NarratorMediaControlsService.reacquireFocus()
             switchVoiceForMode()
             state.isPlaying.value = true
@@ -499,6 +522,7 @@ internal class ReaderTextToSpeech(
             state.isPlaying.value = false
             updateJob?.cancel()
             manager.stop()
+            narrationRuntime.setReaderPlaying(this, false)
         } finally {
             lifecycleLock.unlock()
         }
@@ -512,7 +536,7 @@ internal class ReaderTextToSpeech(
      */
     fun forceResetState(itemPos: ReaderItem.Position?) {
         if (itemPos == null) return
-        state.isPlaying.value = false
+        stop()
         manager.setCurrentSpeakState(
             TextSynthesis(itemPos, Utterance.PlayState.FINISHED)
         )
@@ -520,6 +544,7 @@ internal class ReaderTextToSpeech(
 
     fun shutdownTts() {
         runCatching { manager.shutdown() }
+        narrationRuntime.setReaderPlaying(this, false)
     }
 
     /**
@@ -566,6 +591,7 @@ internal class ReaderTextToSpeech(
         itemIndex: Int,
         chapterIndex: Int,
     ) = withContext(Dispatchers.Main.immediate) {
+        if (!state.isPlaying.value) return@withContext
         val nextItems = getChapterNextItems(
             itemIndex = itemIndex,
             chapterIndex = chapterIndex,
@@ -949,6 +975,10 @@ internal class ReaderTextToSpeech(
     }
 
     private fun setVoiceSpeed(value: Float) {
+        selectedNarration.value?.let { profile ->
+            narrationRuntime.setVoice(profile.engine, profile.voice.copy(speed = value))
+            return
+        }
         Timber.d("setVoiceSpeed($value)")
         val success = manager.trySetVoiceSpeed(value)
         if (success) {
@@ -964,12 +994,14 @@ internal class ReaderTextToSpeech(
         start()
         val currentState = manager.currentActiveItemState.value
         Timber.d("TTS-JUMP resumeFromCurrentState: current=(${currentState.itemPos.chapterIndex},${currentState.itemPos.chapterItemPosition})")
-        if (currentState.itemPos.chapterIndex >= 0) {
-            coroutineScope.launch {
+        coroutineScope.launch {
+            if (currentState.itemPos.chapterIndex >= 0) {
                 readChapterStartingFromChapterItemPosition(
                     chapterIndex = currentState.itemPos.chapterIndex,
                     chapterItemPosition = currentState.itemPos.chapterItemPosition
                 )
+            } else {
+                startReadingFromFirstVisibleItem.emit(Unit)
             }
         }
     }
@@ -1001,11 +1033,11 @@ internal class ReaderTextToSpeech(
         quantity: Int
     ): List<ReaderItem.Position> {
         val result = items
-            .subList(itemIndex.coerceAtMost(items.lastIndex), items.size)
+            .subList(itemIndex.coerceIn(0, items.size), items.size)
             .asSequence()
-            .filter { it is ReaderItem.Title || it is ReaderItem.Body }
-            .filterIsInstance<ReaderItem.Position>()
+            .filterIsInstance<ReaderItem.Text>()
             .takeWhile { it.chapterIndex == chapterIndex }
+            .filterNot { isOnlyDecorators(ttsText(it)) }
             .take(quantity)
             .toList()
         Timber.d(
@@ -1042,6 +1074,15 @@ internal class ReaderTextToSpeech(
             is ReaderItem.Text -> {
                 val displayText = ttsText(item)
                 if (isOnlyDecorators(displayText)) return
+                val utterance = TextSynthesis(itemPos = item, playState = Utterance.PlayState.PLAYING)
+                playbackNarration?.let { profile ->
+                    manager.speakGenerated(narrationRuntime, profile, displayText, utterance) { error ->
+                        Timber.w(error, "Reader narration failed")
+                        setPlaying(false)
+                        android.widget.Toast.makeText(context, narrationError(error), android.widget.Toast.LENGTH_LONG).show()
+                    }
+                    return
+                }
 
                 val cleanText = cleanTextForTts(displayText)
                 if (cleanText.isBlank()) return
@@ -1054,10 +1095,7 @@ internal class ReaderTextToSpeech(
 
                 manager.speak(
                     text = cleanText,
-                    textSynthesis = TextSynthesis(
-                        itemPos = item,
-                        playState = Utterance.PlayState.PLAYING
-                    ),
+                    textSynthesis = utterance,
                     leadingOffset = leadingOffset
                 )
             }

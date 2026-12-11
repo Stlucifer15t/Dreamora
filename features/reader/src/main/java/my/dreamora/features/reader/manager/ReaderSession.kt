@@ -59,6 +59,7 @@ internal class ReaderSession(
     translationManager: TranslationManager,
     translationSettingsResolver: TranslationSettingsResolver,
     private val chapterTranslationDao: ChapterTranslationDao,
+    narrationRuntime: my.dreamora.text_to_speech.engine.NarrationRuntime,
 ) {
     private val scope: CoroutineScope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineName("ReaderSession") +
@@ -164,6 +165,7 @@ internal class ReaderSession(
         readerTextToSpeech = ReaderTextToSpeech(
             coroutineScope = scope,
             context = context,
+            narrationRuntime = narrationRuntime,
             items = items,
             chapterLoadedFlow = readerChaptersLoader.chapterLoadedFlow,
             isChapterIndexLoaded = readerChaptersLoader::isChapterIndexLoaded,
@@ -307,11 +309,14 @@ internal class ReaderSession(
             readerTextToSpeech.reachedChapterEndFlowChapterIndex.collect { chapterIndex ->
                 withContext(Dispatchers.Main.immediate) {
                     runCatching {
+                        if (!readerTextToSpeech.state.isPlaying.value) return@withContext
                         val chapterUrl = readerChaptersLoader.orderedChapters
                             .getOrNull(chapterIndex)?.url ?: return@withContext
                         markChapterEndAsSeen(chapterUrl)
-                        if (readerChaptersLoader.isLastChapter(chapterIndex)) return@withContext
-                        if (readerChaptersLoader.hasLoadingError) return@withContext
+                        if (readerChaptersLoader.isLastChapter(chapterIndex) || readerChaptersLoader.hasLoadingError) {
+                            readerTextToSpeech.stop()
+                            return@withContext
+                        }
                         val nextChapterIndex = chapterIndex + 1
                         if (readerChaptersLoader.isChapterContentReady(nextChapterIndex)) {
                             readerTextToSpeech.readChapterStartingFromStart(

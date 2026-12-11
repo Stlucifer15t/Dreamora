@@ -19,15 +19,13 @@ object TtsCacheKey {
         expressionMode: String = "",
         preprocessorVersion: String = NarrationPreprocessor.VERSION,
     ): String {
-        val normalizedSpeed = ((speed * 100).toInt()) / 100f
-        val normalizedPitch = ((pitch * 100).toInt()) / 100f
         val material = buildString {
             append(preprocessorVersion).append('|')
             append(engineId.persistedKey).append('|')
             append(voiceId).append('|')
             append(language).append('|')
-            append(normalizedSpeed).append('|')
-            append(normalizedPitch).append('|')
+            append(speed.toBits()).append('|')
+            append(pitch.toBits()).append('|')
             append(qualitySteps).append('|')
             append(expressionMode).append('|')
             append(text)

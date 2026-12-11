@@ -27,6 +27,8 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.Collections
 import my.dreamora.text_to_speech.delimiterAwareTextSplitter
+import my.dreamora.text_to_speech.engine.NarrationRuntime
+import my.dreamora.text_to_speech.engine.NarrationVoice
 
 interface Utterance<T : Utterance<T>> {
     enum class PlayState { PLAYING, FINISHED, LOADING }
@@ -93,11 +95,10 @@ class TextToSpeechManager<T : Utterance<T>>(
                 Timber.e(throwable, "TextToSpeechManager: uncaught exception in scope")
             }
     )
-    private val _queueList = mutableMapOf<String, T>()
+    private val _queueList = Collections.synchronizedMap(mutableMapOf<String, T>())
     // Мапы ниже пишутся из TTS-callback тредов (onStart/onRangeStart/onFinished могут
     // прийти из разных потоков движка) и читаются из корутин на Dispatchers.Default —
-    // поэтому обёрнуты в synchronizedMap, чтобы не ловить гонки данных. Исключение —
-    // _queueList выше: обычный mutableMapOf, гонка предсуществующая, не тронута.
+    // поэтому обёрнуты в synchronizedMap, чтобы не ловить гонки данных.
     private val _queueListItemSize = Collections.synchronizedMap(mutableMapOf<String, Int>())
     // Wall-time старта АБЗАЦА (первого куска): фиксируется один раз и служит якорем
     // для калибровки и для стейл-проверки отложенных показов.
@@ -210,7 +211,7 @@ class TextToSpeechManager<T : Utterance<T>>(
     // использует отдельный reinitDoneFlow (replay=0); setVoice ждёт именно его.
     val serviceLoadedFlow = MutableSharedFlow<Unit>(replay = 1)
     val reinitDoneFlow = MutableSharedFlow<Unit>()
-    val queueList = _queueList as Map<String, T>
+    val queueList: Map<String, T> get() = synchronized(_queueList) { _queueList.toMap() }
     val currentTextSpeakFlow = _currentTextSpeakFlow.shareIn(
         scope = scope,
         started = SharingStarted.Eagerly
@@ -229,6 +230,65 @@ class TextToSpeechManager<T : Utterance<T>>(
         private set
 
     val currentActiveItemState = mutableStateOf(initialItemState)
+
+    private val generatedLock = Any()
+    private var generatedQueue: SynthesizedSpeechQueue<T>? = null
+    private var generation = 0L
+
+    fun speakGenerated(
+        runtime: NarrationRuntime,
+        profile: NarrationVoice,
+        text: String,
+        item: T,
+        onError: (Exception) -> Unit,
+    ) {
+        synchronized(generatedLock) {
+            val queue = generatedQueue ?: createGeneratedQueue(runtime, onError).also { generatedQueue = it }
+            _queueList[item.utteranceId] = item
+            queue.enqueue(text, item, profile)
+        }
+    }
+
+    private fun createGeneratedQueue(runtime: NarrationRuntime, onError: (Exception) -> Unit): SynthesizedSpeechQueue<T> {
+        val session = ++generation
+        return SynthesizedSpeechQueue(
+            scope = scope,
+            runtime = runtime,
+            onChunkStart = { item, range, first ->
+                val started = synchronized(generatedLock) {
+                    if (generation != session) null else {
+                        val state = item.copyWithState(Utterance.PlayState.PLAYING)
+                        if (first) currentActiveItemState.value = state
+                        spokenWordRange.value = range
+                        state.takeIf { first }
+                    }
+                }
+                if (started != null) _currentTextSpeakFlow.emit(started)
+            },
+            onItemFinished = { item ->
+                val finished = synchronized(generatedLock) {
+                    if (generation != session) null else {
+                        _queueList.remove(item.utteranceId)
+                        spokenWordRange.value = null
+                        item.copyWithState(Utterance.PlayState.FINISHED).also { currentActiveItemState.value = it }
+                    }
+                }
+                if (finished != null) _currentTextSpeakFlow.emit(finished)
+            },
+            onError = { error ->
+                if (synchronized(generatedLock) { session == generation }) onError(error)
+            },
+        )
+    }
+
+    private fun stopGeneratedQueue() {
+        synchronized(generatedLock) {
+            ++generation
+            generatedQueue?.stop()
+            generatedQueue = null
+            spokenWordRange.value = null
+        }
+    }
 
     fun init() {
         service = appTtsEngine.getOrCreate(onReady = ::onServiceReady)
@@ -323,11 +383,13 @@ class TextToSpeechManager<T : Utterance<T>>(
     fun stop() {
         Timber.d( "stop() queueSize=${_queueList.size}")
         service.stop()
+        stopGeneratedQueue()
         cancelDelayedRanges()
         clearAllTracking()
     }
 
     fun shutdown() {
+        stopGeneratedQueue()
         runCatching { service.stop() }
         auxiliaryServices.forEach { runCatching { it.shutdown() } }
         auxiliaryServices.clear()
@@ -339,6 +401,7 @@ class TextToSpeechManager<T : Utterance<T>>(
     fun clearQueue() {
         Timber.d("clearQueue() queueSize=${_queueList.size}")
         cancelDelayedRanges()
+        stopGeneratedQueue()
         clearAllTracking()
     }
 

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,9 +39,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import my.dreamora.coreui.theme.AppTheme
 import my.dreamora.coreui.theme.DreamoraRadius
@@ -99,6 +103,7 @@ internal fun SettingsTheme(
         )
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
+            state = rememberLazyListState(initialFirstVisibleItemIndex = AppTheme.entries.indexOf(currentAppTheme)),
             contentPadding = PaddingValues(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
         ) {
@@ -162,18 +167,19 @@ private fun PremiumThemeChip(
                 indication = ripple(bounded = true),
                 onClick = onClick,
             )
-            .width(64.dp)
+            .width(92.dp)
+            .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
             .padding(vertical = DreamoraSpacing.xs),
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
+                .size(width = 76.dp, height = 36.dp)
+                .clip(RoundedCornerShape(DreamoraRadius.md))
                 .background(accentColor)
                 .border(
                     width = if (isSelected || isPressed) 2.dp else 0.dp,
                     color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(DreamoraRadius.md),
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -182,7 +188,7 @@ private fun PremiumThemeChip(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = if (accentColor.luminance() > 0.4f) Color.Black else Color.White,
                 )
             }
         }
@@ -192,9 +198,12 @@ private fun PremiumThemeChip(
         Text(
             text = stringResource(id = theme.titleRes),
             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-            color = if (isSelected) MaterialTheme.colorScheme.primary
+            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
             else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            modifier = Modifier.padding(horizontal = DreamoraSpacing.xs),
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

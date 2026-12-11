@@ -6,12 +6,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DataArray
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.VideoFile
 import androidx.compose.material.icons.automirrored.outlined.TextSnippet
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import my.dreamora.settings.R
+import my.dreamora.settings.ui.PremiumSectionHeader
 
 @Composable
 internal fun SettingsData(
@@ -48,6 +51,7 @@ internal fun SettingsData(
     onRequestCleanOfflineVideo: () -> Unit,
 ) {
     Column {
+        PremiumSectionHeader(Icons.Outlined.Storage, stringResource(R.string.settings_storage_title))
         CleanRow(
             title = stringResource(R.string.clean_database),
             size = databaseSize,
@@ -118,6 +122,7 @@ private fun CleanRow(
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
+            .heightIn(min = 56.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),

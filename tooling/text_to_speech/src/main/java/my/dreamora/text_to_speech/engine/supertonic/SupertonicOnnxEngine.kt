@@ -144,7 +144,9 @@ private class SupertonicSessions(
     private var voiceStyle: VoiceStyle? = null
 
     suspend fun synthesize(request: TtsRequest, language: String, options: OrtSession.RunOptions): TtsAudio {
-        val tokens = supertonicTextIds(request.text, language, index, spec.engineId == TtsEngineId.SUPERTONIC_3)
+        val tokens = supertonicTextIds(
+            request.text, language, index, request.expressions && spec.engineId == TtsEngineId.SUPERTONIC_3,
+        )
         val style = voice(request.voiceId)
         val steps = request.qualitySteps.coerceIn(1, 12)
         val speed = request.speed.takeIf(Float::isFinite)?.coerceIn(0.7f, 2f) ?: 1f

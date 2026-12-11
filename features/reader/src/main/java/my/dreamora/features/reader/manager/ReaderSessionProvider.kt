@@ -9,6 +9,7 @@ import my.dreamora.features.reader.ReaderRepository
 import my.dreamora.features.reader.ui.ReaderViewHandlersActions
 import my.dreamora.feature.local_database.DAOs.ChapterTranslationDao
 import my.dreamora.text_translator.domain.TranslationManager
+import my.dreamora.text_to_speech.engine.NarrationRuntime
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,6 +24,7 @@ internal class ReaderSessionProvider @Inject constructor(
     private val readerRepository: ReaderRepository,
     private val readerViewHandlersActions: ReaderViewHandlersActions,
     private val chapterTranslationDao: ChapterTranslationDao,
+    private val narrationRuntime: NarrationRuntime,
 ) {
     fun create(
         bookUrl: String,
@@ -40,6 +42,7 @@ internal class ReaderSessionProvider @Inject constructor(
             readerRepository = readerRepository,
             readerViewHandlersActions = readerViewHandlersActions,
             chapterTranslationDao = chapterTranslationDao,
+            narrationRuntime = narrationRuntime,
         )
     }
 }

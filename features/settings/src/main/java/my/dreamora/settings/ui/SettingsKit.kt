@@ -1,27 +1,37 @@
 package my.dreamora.settings.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
@@ -39,6 +49,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,17 +58,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import my.dreamora.coreui.theme.DreamoraRadius
 import my.dreamora.coreui.theme.DreamoraSpacing
+import my.dreamora.strings.R
 
 /**
  * Settings design vocabulary — the "native console" look.
@@ -78,6 +98,7 @@ import my.dreamora.coreui.theme.DreamoraSpacing
 enum class SettingsGroup {
     Appearance,
     Reading,
+    Narration,
     Layout,
     Stats,
     Library,
@@ -106,7 +127,7 @@ data class SettingsGroupSpec(
 )
 
 /** Card corner radius — the one shape the settings vocabulary uses everywhere. */
-private val SettingsCardShape = RoundedCornerShape(16.dp)
+private val SettingsCardShape = RoundedCornerShape(DreamoraRadius.xl)
 
 /** Tile + chip corner radius. */
 private val SettingsTileShape = RoundedCornerShape(DreamoraRadius.md)
@@ -151,12 +172,13 @@ fun PremiumSectionHeader(
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
-        Column {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.xxs)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() },
             )
             if (!summary.isNullOrBlank()) {
                 Text(
@@ -169,37 +191,17 @@ fun PremiumSectionHeader(
     }
 }
 
-/**
- * Settings card: a borderless `surfaceContainer` surface with a 16dp radius and
- * 16dp inner padding — the one container every section renders into.
- *
- * [title]/[icon]/[accent]/[summary]/[showHeader]/[compact] are accepted for
- * call-site compatibility; the console look renders content only.
- */
 @Composable
-fun PremiumSettingsCard(
-    title: String,
-    icon: ImageVector,
-    accent: Color = MaterialTheme.colorScheme.primary,
-    modifier: Modifier = Modifier,
-    summary: String? = null,
-    visible: Boolean = true,
-    expanded: Boolean = true,
-    showHeader: Boolean = true,
-    compact: Boolean = false,
-    onClick: (() -> Unit)? = null,
+internal fun SettingsPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (!visible) return
-    Card(
-        modifier = modifier.fillMaxWidth(),
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
         shape = SettingsCardShape,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(Dp.Hairline, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(16.dp), content = content)
+        Column(Modifier.padding(DreamoraSpacing.lg), content = content)
     }
 }
 
@@ -401,49 +403,95 @@ fun PremiumFilterRow(
     }
 }
 
-/**
- * The settings tab strip: a horizontally scrollable row of chips under the app bar.
- * The selected tab fills with `primaryContainer`; the rest stay `surfaceVariant`.
- */
 @Composable
-fun SettingsTabRow(
-    tabs: List<String>,
+internal fun SettingsTitleBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    searching: Boolean = false,
+    onToggleSearch: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(
+            start = if (onBack == null) DreamoraSpacing.screenH else DreamoraSpacing.xs,
+            end = DreamoraSpacing.sm,
+            top = DreamoraSpacing.sm,
+            bottom = DreamoraSpacing.xs,
+        ).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+    ) {
+        if (onBack != null) IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+        }
+        Text(
+            title,
+            modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (onToggleSearch != null) IconButton(onClick = onToggleSearch) {
+            Icon(
+                if (searching) Icons.Filled.Close else Icons.Outlined.Search,
+                stringResource(if (searching) R.string.close else R.string.action_search_settings),
+            )
+        }
+    }
+}
+
+/** A compact category index with every tab reachable at phone widths. */
+@Composable
+internal fun SettingsTabRow(
+    tabs: List<Pair<String, ImageVector>>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    Row(
+    val scheme = MaterialTheme.colorScheme
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = DreamoraSpacing.lg, vertical = DreamoraSpacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+            .padding(horizontal = DreamoraSpacing.screenH)
+            .clip(SettingsCardShape)
+            .background(scheme.surfaceContainer)
+            .padding(DreamoraSpacing.xs),
     ) {
-        tabs.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
-            val container = if (selected) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant
-            val content = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant
-            Box(
-                modifier = Modifier
-                    .clip(SettingsTileShape)
-                    .background(container)
-                    .clickable {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onSelect(index)
+        val columns = if (maxWidth >= 620.dp && LocalDensity.current.fontScale <= 1.3f) 6 else 3
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.xs)) {
+            tabs.withIndex().chunked(columns).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.xs)) {
+                    row.forEach { (index, tab) ->
+                        val (label, icon) = tab
+                        val selected = index == selectedIndex
+                        val contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+                        Column(
+                            modifier = Modifier.weight(1f)
+                                .clip(RoundedCornerShape(DreamoraRadius.lg))
+                                .background(if (selected) scheme.primaryContainer else Color.Transparent)
+                                .selectable(selected = selected, role = Role.Tab, onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onSelect(index)
+                                })
+                                .heightIn(min = 52.dp)
+                                .padding(horizontal = DreamoraSpacing.xs, vertical = DreamoraSpacing.xs),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = contentColor)
+                            Spacer(Modifier.height(DreamoraSpacing.xxs))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                color = contentColor,
+                            )
+                        }
                     }
-                    .padding(horizontal = DreamoraSpacing.lg, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = content,
-                    maxLines = 1,
-                )
+                }
             }
         }
     }
@@ -512,10 +560,11 @@ fun SettingsToggleItem(
                     SettingsTileShape,
                 ) else Modifier,
             )
-            .clickable(enabled = enabled) {
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch) { value ->
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onCheckedChange(!checked)
+                onCheckedChange(value)
             }
+            .heightIn(min = 56.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp)
             .alpha(if (enabled) 1f else 0.5f),
         horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
@@ -544,10 +593,7 @@ fun SettingsToggleItem(
         }
         Switch(
             checked = checked,
-            onCheckedChange = { value ->
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onCheckedChange(value)
-            },
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
@@ -579,6 +625,7 @@ fun SettingsDropdownItem(
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 expanded = true
             }
+            .heightIn(min = 56.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -726,6 +773,7 @@ fun SettingsInfoItem(
         )
         Text(
             text = value,
+            modifier = Modifier.weight(0.65f, fill = false),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -751,6 +799,7 @@ fun SettingsClickableItem(
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
+            .heightIn(min = 48.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -793,6 +842,7 @@ fun SettingsNavItem(
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             }
+            .heightIn(min = 48.dp)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -850,7 +900,7 @@ fun SettingsSelectableChip(
     Surface(
         modifier = modifier
             .clip(SettingsTileShape)
-            .clickable {
+            .selectable(selected = selected, role = Role.RadioButton) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 onClick()
             },
@@ -858,9 +908,9 @@ fun SettingsSelectableChip(
         shape = SettingsTileShape,
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
             if (icon != null) {
                 Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = content)
@@ -870,7 +920,7 @@ fun SettingsSelectableChip(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = content,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -881,6 +931,7 @@ fun SettingsSelectableChip(
  * pattern. Never cram these into a row's trailing slot; they always get the
  * whole width so labels cannot truncate.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> SettingsChipSelectorRow(
     options: List<Pair<String, ImageVector?>>,
@@ -889,20 +940,29 @@ fun <T> SettingsChipSelectorRow(
     onSelect: (T, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEachIndexed { index, (label, icon) ->
-            SettingsSelectableChip(
-                selected = isSelected(selected, index),
-                label = label,
-                icon = icon,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(selected, index) },
-            )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val columns = if (maxWidth >= 360.dp && LocalDensity.current.fontScale <= 1.3f) 4 else 2
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            maxItemsInEachRow = columns,
+            horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+        ) {
+            options.forEachIndexed { index, (label, icon) ->
+                SettingsSelectableChip(
+                    selected = isSelected(selected, index),
+                    label = label,
+                    icon = icon,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect(selected, index) },
+                )
+            }
         }
     }
 }
 
-/** A small labelled segment row: fixed-width label on the left, chips filling the rest. */
+/** Place the label above choices so the title and numeric options get the full width. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> SettingsLabeledChipRow(
     label: String,
@@ -911,45 +971,30 @@ fun <T> SettingsLabeledChipRow(
     isSelected: (T, Int) -> Boolean,
     onSelect: (T, Int) -> Unit,
     modifier: Modifier = Modifier,
-    labelWidth: Dp = 72.dp,
 ) {
-    val haptics = LocalHapticFeedback.current
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = DreamoraSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.xs),
     ) {
         Text(
             text = label,
-            modifier = Modifier.width(labelWidth),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        options.forEachIndexed { index, optionLabel ->
-            val selectedChip = isSelected(selected, index)
-            val background = if (selectedChip) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.surfaceVariant
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(SettingsTileShape)
-                    .background(background)
-                    .clickable {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onSelect(selected, index)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = optionLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (selectedChip) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selectedChip) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.xs),
+        ) {
+            options.forEachIndexed { index, optionLabel ->
+                SettingsSelectableChip(
+                    selected = isSelected(selected, index),
+                    label = optionLabel,
+                    icon = null,
+                    modifier = Modifier.widthIn(min = 44.dp),
+                    onClick = { onSelect(selected, index) },
                 )
             }
         }
@@ -963,8 +1008,9 @@ fun PremiumSearchField(
     onQueryChange: (String) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String? = null,
 ) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -989,6 +1035,7 @@ fun PremiumSearchField(
                 singleLine = true,
                 modifier = Modifier
                     .weight(1f)
+                    .focusRequester(focus)
                     .padding(horizontal = DreamoraSpacing.sm, vertical = 14.dp),
                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                     color = MaterialTheme.colorScheme.onSurface,
@@ -998,7 +1045,7 @@ fun PremiumSearchField(
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) {
                             Text(
-                                text = placeholder ?: "Search settings",
+                                text = stringResource(R.string.action_search_settings),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1011,7 +1058,7 @@ fun PremiumSearchField(
                 IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = "Clear",
+                        contentDescription = stringResource(R.string.clear),
                         modifier = Modifier.size(18.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1035,6 +1082,7 @@ fun SettingsGroup.label(): String = stringResource(
     when (this) {
         SettingsGroup.Appearance -> my.dreamora.strings.R.string.settings_group_appearance
         SettingsGroup.Reading -> my.dreamora.strings.R.string.settings_group_reading
+        SettingsGroup.Narration -> my.dreamora.strings.R.string.narration_title
         SettingsGroup.Layout -> my.dreamora.strings.R.string.settings_group_layout
         SettingsGroup.Stats -> my.dreamora.strings.R.string.settings_group_stats
         SettingsGroup.Library -> my.dreamora.strings.R.string.settings_group_library
@@ -1053,6 +1101,7 @@ fun SettingsGroup.hint(): String = stringResource(
     when (this) {
         SettingsGroup.Appearance -> my.dreamora.strings.R.string.settings_group_appearance_hint
         SettingsGroup.Reading -> my.dreamora.strings.R.string.settings_group_reading_hint
+        SettingsGroup.Narration -> my.dreamora.strings.R.string.narration_summary
         SettingsGroup.Layout -> my.dreamora.strings.R.string.settings_group_layout_hint
         SettingsGroup.Stats -> my.dreamora.strings.R.string.settings_group_stats_hint
         SettingsGroup.Library -> my.dreamora.strings.R.string.settings_group_library_hint

@@ -131,6 +131,7 @@ data class TtsRequest(
     val ssmlAudioBreakBetweenSentencesMs: Int = 0,
     /** Stable cache key derived from text+engine+voice+settings; see `TtsCacheKey`. */
     val cacheKey: String,
+    val expressions: Boolean = true,
 )
 
 /** Real generated audio. */
