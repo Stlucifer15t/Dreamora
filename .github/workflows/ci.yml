@@ -85,10 +85,10 @@ jobs:
             :features:settings:testDebugUnitTest \
             --stacktrace --console=plain --continue 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
 
-      - name: Unit tests (TTS)
+      - name: Unit tests (reader and TTS)
         run: |
           set -o pipefail
-          ./gradlew :tooling:text_to_speech:testDebugUnitTest \
+          ./gradlew :features:reader:testDebugUnitTest :tooling:text_to_speech:testDebugUnitTest \
             --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
 
       - name: Supertonic model cache

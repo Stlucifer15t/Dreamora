@@ -1,192 +1,196 @@
 package my.dreamora.features.reader.services
 
 import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioAttributes
+import android.content.pm.ServiceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.IBinder
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
 import my.dreamora.features.reader.features.ReaderTextToSpeech
 import my.dreamora.features.reader.manager.ReaderManager
-import my.dreamora.core.utils.isServiceRunning
+import my.dreamora.features.reader.manager.ReaderSession
 import timber.log.Timber
 import javax.inject.Inject
 
-
 @AndroidEntryPoint
 internal class NarratorMediaControlsService : Service() {
+    @Inject lateinit var narratorNotification: NarratorMediaControlsNotification
+    @Inject lateinit var readerManager: ReaderManager
 
-    companion object {
-        const val ACTION_STOP_NARRATOR = "my.dreamora.STOP_NARRATOR"
-        private var serviceInstance: NarratorMediaControlsService? = null
+    private val audioManager by lazy { checkNotNull(getSystemService(AudioManager::class.java)) }
+    private var focusRequest: AudioFocusRequest? = null
+    private var hasFocus = false
+    private var waitingForFocus = false
 
-        fun start(ctx: Context) {
-            ContextCompat.startForegroundService(
-                ctx,
-                Intent(ctx, NarratorMediaControlsService::class.java)
-            )
-        }
-
-        fun stop(ctx: Context) {
-            ctx.stopService(Intent(ctx, NarratorMediaControlsService::class.java))
-        }
-
-        fun reacquireFocus() {
-            serviceInstance?.requestAudioFocus()
-        }
-
-        fun reassertActive() {
-            serviceInstance?.narratorNotification?.reassertActive()
-        }
-
-        fun maybeAutoResume() {
-            serviceInstance?.narratorNotification?.maybeAutoResume()
-        }
-
-        private fun isRunning(context: Context): Boolean =
-            context.isServiceRunning(NarratorMediaControlsService::class.java)
-    }
-
-    @Inject
-    lateinit var narratorNotification: NarratorMediaControlsNotification
-
-    @Inject
-    lateinit var readerManager: ReaderManager
-
-    private var audioFocusRequest: AudioFocusRequest? = null
-    private var wasPausedByFocusLoss = false
+    private val currentReader: ReaderSession?
+        get() = narratorNotification.reader?.takeIf { it === readerManager.session }
 
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            Timber.d("ACTION_AUDIO_BECOMING_NOISY received")
-            wasPausedByFocusLoss = true
-            ReaderTextToSpeech.isSystemPauseTrigger = true
-            ReaderTextToSpeech.pausedBySystem = true
-            narratorNotification.pause()
-        }
-    }
-
-    private val dismissReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_STOP_NARRATOR) {
-                Timber.d("dismissReceiver: STOP_NARRATOR — closing reader")
-                narratorNotification.close()
-                readerManager.closeReader()
-            }
-        }
-    }
-
-    private fun requestAudioFocus() {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        if (audioFocusRequest == null) {
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
-                .setAudioAttributes(attrs)
-                .setAcceptsDelayedFocusGain(true)
-                // Речь (TTS): при запросе фокуса с duck'ом ставим паузу,
-                // а не понижаем громкость (чинит паузу для Telegram-голосовых).
-                .setWillPauseWhenDucked(true)
-                .setOnAudioFocusChangeListener { focusChange ->
-                    when (focusChange) {
-                        AudioManager.AUDIOFOCUS_LOSS,
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                            // Любая потеря фокуса -> пауза.
-                            // - Постоянная (LOSS): нас выкинуло из стека фокуса.
-                            //   НЕ перезапрашиваем здесь — правило "последний запрос
-                            //   побеждает" заставило бы нас мгновенно украсть фокус
-                            //   обратно у только что взявшего его приложения
-                            //   (борьба за фокус). Перехват делается позже, по воле
-                            //   пользователя: при onPlay()/возврате в приложение
-                            //   (onResume), где setAcceptsDelayedFocusGain даёт DELAYED
-                            //   и корректное ожидание GAIN без кражи.
-                            // - Временная (TRANSIENT / CAN_DUCK): система сама вернёт
-                            //   фокус через стек при релизе захватившего приложения,
-                            //   перезапрос не нужен. setWillPauseWhenDucked(true) =>
-                            //   при duck тоже пауза, а не понижение громкости.
-                            wasPausedByFocusLoss = true
-                            ReaderTextToSpeech.isSystemPauseTrigger = true
-                            ReaderTextToSpeech.pausedBySystem = true
-                            narratorNotification.pause()
-                        }
-                        AudioManager.AUDIOFOCUS_GAIN -> onFocusGained()
-                    }
-                }
-                .build()
-            audioFocusRequest = request
-        }
-        audioManager.requestAudioFocus(audioFocusRequest!!)
-        Timber.d("AudioFocus requested AUDIOFOCUS_GAIN")
-    }
-
-    private fun onFocusGained() {
-        narratorNotification.reassertActive()
-        if (wasPausedByFocusLoss && ReaderTextToSpeech.pausedBySystem && !ReaderTextToSpeech.userPaused) {
-            wasPausedByFocusLoss = false
-            ReaderTextToSpeech.pausedBySystem = false
-            narratorNotification.play()
-        } else {
-            wasPausedByFocusLoss = false
-        }
-    }
-
-    private fun abandonAudioFocus() {
-        audioFocusRequest?.let {
-            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            audioManager.abandonAudioFocusRequest(it)
-            audioFocusRequest = null
-            Timber.d("AudioFocus abandoned")
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
+            currentReader?.readerTextToSpeech?.pauseForSystem(resumeAfterFocus = false)
+            abandonAudioFocus()
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        serviceInstance = this
-
-        val notification = narratorNotification.createNotificationMediaControls(this)
-        startForeground(narratorNotification.notificationId, notification ?: narratorNotification.createDefaultNotification(this))
-
-        registerReceiver(
-            becomingNoisyReceiver,
-            IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
-            Context.RECEIVER_NOT_EXPORTED
+        ContextCompat.registerReceiver(
+            this, becomingNoisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        registerReceiver(
-            dismissReceiver,
-            IntentFilter(ACTION_STOP_NARRATOR),
-            Context.RECEIVER_NOT_EXPORTED
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SHOW) {
+            val reader = readerManager.session?.takeIf { it.readerTextToSpeech.isActive.value }
+            if (reader == null) {
+                // A fast stop or book switch can beat a queued startForegroundService call.
+                if (narratorNotification.reader == null) showInForeground(narratorNotification.temporaryNotification())
+                stopSelf(startId)
+            } else if (narratorNotification.reader !== reader) {
+                abandonAudioFocus()
+                val callback = NarratorMediaControlsCallback(
+                    reader = reader.readerTextToSpeech,
+                    isCurrent = { currentReader === reader },
+                    onUserPaused = ::abandonAudioFocus,
+                    onStopped = { stopNarration(reader) },
+                )
+                showInForeground(narratorNotification.bind(reader, callback))
+                narratorNotification.observeUpdates(::onPlayingChanged, ::updateNotification)
+            }
+        } else if (intent != null && currentReader != null) {
+            narratorNotification.handleIntent(intent, currentReader)
+        } else {
+            stopSelf(startId)
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun showInForeground(notification: Notification) {
+        ServiceCompat.startForeground(
+            this, NarratorMediaControlsNotification.NOTIFICATION_ID, notification,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
         )
-        requestAudioFocus()
+    }
+
+    @SuppressLint("MissingPermission") // Media-session notifications are exempt from POST_NOTIFICATIONS.
+    private fun updateNotification(notification: Notification) {
+        if (currentReader != null) {
+            getSystemService(NotificationManager::class.java)?.notify(NarratorMediaControlsNotification.NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun stopNarration(reader: ReaderSession) {
+        if (currentReader !== reader) return
+        narratorNotification.unbind()
+        abandonAudioFocus()
+        reader.readerTextToSpeech.state.setPlaying(false)
+        reader.readerTextToSpeech.clearActiveItemState()
+        readerManager.closeNarrationIfDetached(reader)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun onPlayingChanged(playing: Boolean) {
+        val speaker = currentReader?.readerTextToSpeech ?: return
+        if (playing) requestAudioFocus(speaker)
+        else if (!waitingForFocus || !ReaderTextToSpeech.pausedBySystem) abandonAudioFocus()
+    }
+
+    private fun requestAudioFocus(speaker: ReaderTextToSpeech) {
+        if (hasFocus) return
+        if (waitingForFocus) {
+            speaker.pauseForSystem(resumeAfterFocus = true)
+            return
+        }
+        lateinit var request: AudioFocusRequest
+        request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(narrationAudioAttributes)
+            .setAcceptsDelayedFocusGain(true)
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener { change ->
+                if (focusRequest === request) onAudioFocusChanged(change)
+            }
+            .build()
+        focusRequest = request
+        when (audioManager.requestAudioFocus(request)) {
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> hasFocus = true
+            AudioManager.AUDIOFOCUS_REQUEST_DELAYED -> {
+                waitingForFocus = true
+                speaker.pauseForSystem(resumeAfterFocus = true)
+            }
+            else -> {
+                abandonAudioFocus()
+                speaker.pauseForSystem(resumeAfterFocus = false)
+            }
+        }
+    }
+
+    private fun onAudioFocusChanged(change: Int) {
+        val speaker = currentReader?.readerTextToSpeech ?: return
+        if (focusRequest == null) return
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                val shouldResume = waitingForFocus && ReaderTextToSpeech.pausedBySystem && !ReaderTextToSpeech.userPaused
+                waitingForFocus = false
+                hasFocus = true
+                if (shouldResume) speaker.state.setPlaying(true)
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                hasFocus = false
+                waitingForFocus = waitingForFocus || speaker.state.isPlaying.value
+                speaker.pauseForSystem(resumeAfterFocus = waitingForFocus)
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                speaker.pauseForSystem(resumeAfterFocus = false)
+                abandonAudioFocus()
+            }
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val request = focusRequest
+        focusRequest = null
+        hasFocus = false
+        waitingForFocus = false
+        if (request != null) audioManager.abandonAudioFocusRequest(request)
     }
 
     override fun onDestroy() {
-        serviceInstance = null
-        runCatching { unregisterReceiver(becomingNoisyReceiver) }
-        runCatching { unregisterReceiver(dismissReceiver) }
+        unregisterReceiver(becomingNoisyReceiver)
         abandonAudioFocus()
         narratorNotification.close()
         super.onDestroy()
     }
 
-    @SuppressLint("MissingSuperCall")
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Timber.d("onStartCommand: action=${intent?.action}")
-        if (intent == null && !narratorNotification.isMediaSessionReady) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        narratorNotification.handleCommand(intent)
-        return START_NOT_STICKY
-    }
+    override fun onBind(intent: Intent?): IBinder? = null
 
-    override fun onBind(p0: Intent?): IBinder? = null
+    companion object {
+        private const val ACTION_SHOW = "my.dreamora.narration.SHOW"
+
+        fun start(context: Context) {
+            val intent = Intent(context, NarratorMediaControlsService::class.java).setAction(ACTION_SHOW)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (error: IllegalStateException) {
+                Timber.w(error, "Android blocked starting narration controls in the background")
+            } catch (error: SecurityException) {
+                Timber.w(error, "Android rejected the narration foreground service")
+            }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, NarratorMediaControlsService::class.java))
+        }
+    }
 }

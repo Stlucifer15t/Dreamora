@@ -5,7 +5,6 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
-import my.dreamora.features.reader.services.NarratorMediaControlsService
 import timber.log.Timber
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -114,8 +113,6 @@ internal class ReaderTextToSpeech(
         @Volatile
         var pausedBySystem: Boolean = false
 
-        @Volatile
-        var isSystemPauseTrigger: Boolean = false
 
         @Volatile
         var userPaused: Boolean = false
@@ -267,7 +264,7 @@ internal class ReaderTextToSpeech(
         playPreviousChapter = ::playPreviousChapter,
         playNextItem = ::playNextItem,
         playPreviousItem = ::playPreviousItem,
-        setPlaying = ::setPlaying,
+        setPlaying = { setPlaying(it) },
         scrollToActiveItem = ::scrollToActiveItem,
         setVoicePitch = ::setVoicePitch,
         setVoiceSpeed = ::setVoiceSpeed,
@@ -470,11 +467,12 @@ internal class ReaderTextToSpeech(
         try {
             Timber.d("start()")
             if (state.isPlaying.value) manager.stop()
+            pausedBySystem = false
+            userPaused = false
             playbackNarration = narrationRuntime.resolve(narrationRuntime.settings.value)
             selectedNarration.value = playbackNarration
             narrationRuntime.setReaderPlaying(this, true)
             if (playbackNarration == null) claimMediaSession()
-            NarratorMediaControlsService.reacquireFocus()
             switchVoiceForMode()
             state.isPlaying.value = true
             updateJob?.cancel()
@@ -709,15 +707,18 @@ internal class ReaderTextToSpeech(
         }
     }
 
-    private fun setPlaying(playing: Boolean) {
+    fun pauseForSystem(resumeAfterFocus: Boolean) = setPlaying(false, resumeAfterFocus)
+
+    private fun setPlaying(playing: Boolean, resumeAfterFocus: Boolean? = null) {
         lifecycleLock.lock()
         try {
-            Timber.d("TTS-JUMP setPlaying($playing) isSystemPauseTrigger=${ReaderTextToSpeech.isSystemPauseTrigger} pausedBySystem=${ReaderTextToSpeech.pausedBySystem}")
             if (!playing) {
-                if (!ReaderTextToSpeech.isSystemPauseTrigger) {
-                    ReaderTextToSpeech.pausedBySystem = false
-                    ReaderTextToSpeech.userPaused = true
+                if (resumeAfterFocus != null && !state.isPlaying.value) {
+                    if (!resumeAfterFocus) pausedBySystem = false
+                    return
                 }
+                pausedBySystem = resumeAfterFocus == true
+                if (resumeAfterFocus == null) userPaused = true
                 stop()
                 // Сохраняем позицию остановленной озвучки: пауза из наушников / медиа-
                 // уведомления / системная пауза при погашенном экране не проходит через
@@ -729,8 +730,7 @@ internal class ReaderTextToSpeech(
                 }
                 return
             }
-            ReaderTextToSpeech.pausedBySystem = false
-            ReaderTextToSpeech.userPaused = false
+            if (state.isPlaying.value) return
             start()
             val state = state.currentActiveItemState.value
 
@@ -757,7 +757,7 @@ internal class ReaderTextToSpeech(
         try {
             if (!state.isThereActiveItem.value) return
 
-            coroutineScope.launch {
+            coroutineScope.launch(Dispatchers.Main.immediate) {
                 val currentItemPos = state.currentActiveItemState.value.itemPos
                 val itemIndex = indexOfReaderItem(
                     list = items,
@@ -771,7 +771,7 @@ internal class ReaderTextToSpeech(
                 }
                 val nextItemRelativeIndex = items
                     .subList(itemIndex + 1, items.size)
-                    .indexOfFirst { it is ReaderItem.Position }
+                    .indexOfFirst { it is ReaderItem.Text && !isOnlyDecorators(ttsText(it)) }
                 if (nextItemRelativeIndex == -1) return@launch
                 val nextItemIndex = itemIndex + 1 + nextItemRelativeIndex
                 val nextItem = items.getOrNull(nextItemIndex) as? ReaderItem.Position ?: return@launch
@@ -815,7 +815,7 @@ internal class ReaderTextToSpeech(
         try {
             if (!state.isThereActiveItem.value) return
 
-            coroutineScope.launch {
+            coroutineScope.launch(Dispatchers.Main.immediate) {
                 val currentItemPos = state.currentActiveItemState.value.itemPos
                 val itemIndex = indexOfReaderItem(
                     list = items,
@@ -830,7 +830,7 @@ internal class ReaderTextToSpeech(
                 val previousItemRelativeIndex = items
                     .subList(0, itemIndex)
                     .asReversed()
-                    .indexOfFirst { it is ReaderItem.Position }
+                    .indexOfFirst { it is ReaderItem.Text && !isOnlyDecorators(ttsText(it)) }
                 if (previousItemRelativeIndex == -1) return@launch
                 val previousItemIndex = itemIndex - 1 - previousItemRelativeIndex
                 val previousItem = items.getOrNull(previousItemIndex) ?: return@launch

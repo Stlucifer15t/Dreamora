@@ -1,6 +1,5 @@
 package my.dreamora.features.reader.manager
 
-import kotlinx.coroutines.channels.Channel
 import my.dreamora.features.reader.ui.ReaderViewHandlersActions
 import timber.log.Timber
 import javax.inject.Inject
@@ -14,15 +13,17 @@ internal class ReaderManager @Inject constructor(
     var session: ReaderSession? = null
         private set
 
-    val onCloseRequested = Channel<Unit>(Channel.CONFLATED)
-
     fun initiateOrGetSession(
         bookUrl: String,
         chapterUrl: String,
+        returnToNarration: Boolean = false,
     ): ReaderSession {
         Timber.d("ReaderStart: initiateOrGetSession bookUrl=$bookUrl chapterUrl=$chapterUrl")
         val currentSession = session
-        if (currentSession != null && bookUrl == currentSession.bookUrl && chapterUrl == currentSession.currentChapter.chapterUrl) {
+        if (currentSession != null && bookUrl == currentSession.bookUrl &&
+            (chapterUrl == currentSession.currentChapter.chapterUrl ||
+                (returnToNarration && currentSession.readerTextToSpeech.isActive.value))
+        ) {
             Timber.d("ReaderStart: reusing session")
             readerViewHandlersActions.introScrollToCurrentChapter = true
             return currentSession
@@ -48,9 +49,8 @@ internal class ReaderManager @Inject constructor(
         session = null
     }
 
-    fun closeReader() {
-        close()
-        onCloseRequested.trySend(Unit)
+    fun closeNarrationIfDetached(reader: ReaderSession) {
+        if (session === reader && readerViewHandlersActions.listView == null) close()
     }
 
     fun detachSession() {

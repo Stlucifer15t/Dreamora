@@ -4,7 +4,9 @@ import timber.log.Timber
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -76,8 +78,10 @@ internal class ReaderSession(
     private var lastChapterIndex: Int = -1
     private var preloadTriggeredForChapter = -1
 
-    var bookTitle: String? = null
-    var bookCoverUrl: String? = null
+    var bookTitle by mutableStateOf<String?>(null)
+        private set
+    var bookCoverUrl by mutableStateOf<String?>(null)
+        private set
 
     var currentChapter: ChapterState by Delegates.observable(
         ChapterState(
@@ -339,10 +343,16 @@ internal class ReaderSession(
         }
 
         scope.launch(Dispatchers.Main.immediate) {
-            snapshotFlow { readerTextToSpeech.isActive.value }
-                .filter { it }
-                .collectLatest {
-                    NarratorMediaControlsService.start(context)
+            var notificationStarted = false
+            snapshotFlow { readerTextToSpeech.state.isPlaying.value to readerTextToSpeech.isActive.value }
+                .collect { (playing, active) ->
+                    if (playing) {
+                        NarratorMediaControlsService.start(context)
+                        notificationStarted = true
+                    } else if (!active && notificationStarted) {
+                        NarratorMediaControlsService.stop(context)
+                        notificationStarted = false
+                    }
                 }
         }
 
@@ -391,7 +401,6 @@ internal class ReaderSession(
     }
 
     fun startSpeaker(itemIndex: Int) {
-        NarratorMediaControlsService.start(context)
         val startingItem = items.getOrNull(itemIndex) ?: return
         readerTextToSpeech.start()
         scope.launch {
@@ -435,11 +444,6 @@ internal class ReaderSession(
         readerTextToSpeech.shutdownTts()
         NarratorMediaControlsService.stop(context)
         scope.cancel()
-        runCatching { FloatingTtsService.stop(context) }
-    }
-
-    fun requestTtsStop() {
-        runCatching { readerTextToSpeech.stop() }
         runCatching { FloatingTtsService.stop(context) }
     }
 

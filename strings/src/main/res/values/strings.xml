@@ -68,6 +68,12 @@
     <string name="settings_storage_title">Storage</string>
     <string name="settings_group_reading">Reading</string>
     <string name="narration_title">Narration</string>
+    <string name="narration_previous_passage">Previous passage</string>
+    <string name="narration_next_passage">Next passage</string>
+    <string name="narration_stop">Stop narration</string>
+    <string name="narration_playing">Playing narration</string>
+    <string name="narration_paused">Narration paused</string>
+    <string name="narration_time_remaining">%1$s left</string>
     <string name="narration_summary">Offline voices and audio settings</string>
     <string name="narration_engine">Narration engine</string>
     <string name="narration_system">Android system</string>
@@ -354,6 +360,10 @@
     <string name="media_control_fast_forward">fast_forward</string>
     <string name="media_control_next">next</string>
     <string name="tts_floating">Floating TTS</string>
+    <string name="tts_floating_hide">Hide floating player</string>
+    <string name="tts_floating_collapse">Collapse floating player</string>
+    <string name="tts_floating_options">Floating player options</string>
+    <string name="tts_floating_expand">Expand floating player</string>
     <string name="tts_floating_channel_description">Floating TTS overlay controls</string>
     <string name="tts_floating_overlay_active">TTS overlay is active</string>
     <string name="tts_floating_show_outside_app">Show outside app</string>
