@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Dreamora</string>
+    <string name="library_book_count">buku di rak Anda</string>
     <string name="title_library">Perpustakaan</string>
     <string name="title_finder">Pencari</string>
     <string name="title_extensions">Ekstensi</string>

@@ -19,6 +19,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import my.dreamora.features.reader.features.TextToSpeechSettingData
 import my.dreamora.reader.R
@@ -89,13 +91,15 @@ private fun FloatingBubble(
     onDrag: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
 ) {
+    val status = stringResource(if (isPlaying) R.string.narration_playing else R.string.narration_paused)
     Box(
         modifier = Modifier
             .size(32.dp)
             .clip(CircleShape)
             .alpha(0.5f)
             .background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
+            .semantics { stateDescription = status }
+            .clickable(onClickLabel = stringResource(R.string.tts_floating_expand), onClick = onClick)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
@@ -114,15 +118,15 @@ private fun FloatingBubble(
             when (playing) {
                 true -> Icon(
                     Icons.Filled.Pause,
-                    contentDescription = stringResource(R.string.media_control_pause),
-tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    false -> Icon(
-                        Icons.Filled.PlayArrow,
-                        contentDescription = stringResource(R.string.media_control_play),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp)
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+                false -> Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

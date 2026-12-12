@@ -1,23 +1,21 @@
 package my.dreamora.settings.sections
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,7 +25,6 @@ import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,14 +33,12 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import my.dreamora.settings.ui.SettingsRow
 import my.dreamora.coreui.theme.DreamoraSpacing
-import my.dreamora.coreui.theme.textPadding
 import my.dreamora.settings.R
 import my.dreamora.settings.ui.PremiumChip
-import my.dreamora.settings.ui.PremiumSettingsRow
-import androidx.compose.ui.text.font.FontWeight
+import my.dreamora.settings.ui.SettingsDivider
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,8 +76,6 @@ internal fun SettingsOpenAITranslation(
     val focusManager = LocalFocusManager.current
 
     Column {
-        HorizontalDivider(modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = 4.dp))
-
         TextFieldRow(
             title = stringResource(R.string.openai_base_url),
             icon = Icons.Outlined.Link,
@@ -157,53 +150,49 @@ private fun TextFieldRow(
     keyboardActions: KeyboardActions = KeyboardActions(),
     textFieldColors: TextFieldColors,
 ) {
-    SettingsRow(
-        modifier = Modifier.textPadding(),
-        headlineContent = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.width(DreamoraSpacing.sm))
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    )
-                }
-                Spacer(Modifier.height(DreamoraSpacing.xs))
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    label = {
-                        Text(
-                            label,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    placeholder = { Text(placeholder) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = singleLine,
-                    minLines = minLines,
-                    maxLines = maxLines,
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    colors = textFieldColors
-                )
-                Spacer(Modifier.height(DreamoraSpacing.xs))
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(Modifier.width(DreamoraSpacing.sm))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = {
                 Text(
-                    text = tip,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    label,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            }
-        },
-    )
+            },
+            placeholder = { Text(placeholder) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            colors = textFieldColors
+        )
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+        Text(
+            text = tip,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }
 
 @Composable
@@ -219,61 +208,56 @@ private fun ModelRow(
     textFieldColors: TextFieldColors,
     focusManager: FocusManager,
 ) {
-    SettingsRow(
-        modifier = Modifier.textPadding(),
-        headlineContent = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                )
-                Spacer(Modifier.height(DreamoraSpacing.xs))
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        )
+        Spacer(Modifier.height(DreamoraSpacing.xs))
 
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = onValueChange,
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            label = {
+                Text(
+                    label,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            placeholder = { Text(placeholder) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            colors = textFieldColors
+        )
+
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            presets.forEach { preset ->
+                PremiumChip(
+                    selected = value == preset,
+                    onClick = { onPresetClick(preset) },
                     label = {
                         Text(
-                            label,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    },
-                    placeholder = { Text(placeholder) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                    colors = textFieldColors
-                )
-
-                Spacer(Modifier.height(DreamoraSpacing.xs))
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    presets.forEach { preset ->
-                        PremiumChip(
-                            selected = value == preset,
-                            onClick = { onPresetClick(preset) },
-                            label = {
-                                Text(
-                                    text = preset,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
-                                )
-                            }
+                            text = preset,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium)
                         )
                     }
-                }
-
-                Spacer(Modifier.height(DreamoraSpacing.xs))
-                Text(
-                    text = tip,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        },
-    )
+        }
+
+        Spacer(Modifier.height(DreamoraSpacing.xs))
+        Text(
+            text = tip,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }

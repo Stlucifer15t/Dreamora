@@ -57,6 +57,7 @@ internal class SettingsViewModel @Inject constructor(
     private val readingHistoryDao: ReadingHistoryDao,
     private val chapterDao: ChapterDao,
     private val scraper: Scraper,
+    val narrationRuntime: my.dreamora.text_to_speech.engine.NarrationRuntime,
 ) : ViewModel() {
 
     /** Source name for the Most Read list, resolved the same way the history screen does. */

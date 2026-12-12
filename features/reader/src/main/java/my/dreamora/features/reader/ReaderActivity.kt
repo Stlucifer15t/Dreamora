@@ -48,7 +48,6 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -76,8 +75,6 @@ import my.dreamora.features.reader.features.ReaderTextToSpeech
 import my.dreamora.features.reader.manga.MangaReaderActivity
 import my.dreamora.features.reader.video.VideoPlayerActivity
 import my.dreamora.features.reader.manga.viewer.webtoon.accumulatedPixels
-import my.dreamora.features.reader.manager.ReaderManager
-import my.dreamora.features.reader.services.NarratorMediaControlsService
 import my.dreamora.features.reader.tools.BackgroundImageLoader
 import my.dreamora.features.reader.tools.FontsLoader
 import my.dreamora.features.reader.ui.ReaderScreen
@@ -123,9 +120,6 @@ class ReaderActivity : BaseActivity() {
 
     @Inject
     internal lateinit var readerViewHandlersActions: ReaderViewHandlersActions
-
-    @Inject
-    internal lateinit var readerManager: ReaderManager
 
     @Inject
     internal lateinit var appRepository: AppRepository
@@ -267,11 +261,18 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        readerViewHandlersActions.invalidate()
-        if (isFinishing && novelReaderInitialized) {
-            viewModel.onCloseManually()
+        if (novelReaderInitialized && readerViewHandlersActions.listView === viewBind.listView) {
+            readerViewHandlersActions.invalidate()
         }
         super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val destination = IntentData(intent)
+        if (novelReaderInitialized && destination.introScrollToSpeaker && destination.bookUrl == viewModel.bookUrl) {
+            scrollToNarration()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -340,11 +341,6 @@ class ReaderActivity : BaseActivity() {
         lifecycleScope.launch {
             viewModel.onDisplaySettingsChanged.collect {
                 viewAdapter.listView.notifyDataSetChanged()
-            }
-        }
-        lifecycleScope.launch {
-            readerManager.onCloseRequested.receiveAsFlow().collect {
-                if (!isFinishing) finish()
             }
         }
         readerViewHandlersActions.forceUpdateListViewState = {
@@ -831,11 +827,8 @@ class ReaderActivity : BaseActivity() {
             // Use case: user opens app from media control intent
             viewModel.introScrollToSpeaker -> {
                 viewModel.introScrollToSpeaker = false
-                val itemPos = viewModel.readerSpeaker.currentTextPlaying.value.itemPos
-                scrollToReadingPositionImmediately(
-                    chapterIndex = itemPos.chapterIndex,
-                    chapterItemPosition = itemPos.chapterItemPosition,
-                )
+                readerViewHandlersActions.introScrollToCurrentChapter = false
+                scrollToNarration()
             }
             // Use case: user opens reader on the same book, on the same chapter url (session is maintained)
             readerViewHandlersActions.introScrollToCurrentChapter -> {
@@ -850,6 +843,12 @@ class ReaderActivity : BaseActivity() {
                 )
             }
         }
+    }
+
+    private fun scrollToNarration() {
+        val speaker = viewModel.readerSpeaker
+        val position = speaker.getActualPlayingPosition() ?: speaker.currentTextPlaying.value.itemPos
+        scrollToReadingPositionImmediately(position.chapterIndex, position.chapterItemPosition)
     }
 
     private fun setupNormalScreenMode() {
@@ -1118,16 +1117,10 @@ class ReaderActivity : BaseActivity() {
         val density = resources.displayMetrics.density
         var totalPixels = 0f
         while (isActive) {
-            // Пауза при озвучке: TTS говорит (isSpeaking) или пользователь поставил
-            // TTS на паузу (userPaused). Возобновление — только после полной остановки
-            // TTS (floating player → requestTtsStop → stop(), userPaused=false).
-            // Ни автопрокрутка, ни TTS-follow не ставят userHasScrolled=true: флаг
-            // выставляется только по SCROLL_STATE_TOUCH_SCROLL, а FLING от программного
-            // smooth-scroll мы больше не ловим. Поэтому авто-стоп TTS в updateInfoViewTo
-            // (userHasScrolled && isActive && !isSpeaking && chapterIndex >= ttsCurrent+1
-            // → stop()) не срабатывает на границе глав — приостановленная сессия TTS
-            // переживает автопрокрутку.
-            val ttsPaused = viewModel.readerSpeaker.isSpeaking.value || ReaderTextToSpeech.userPaused
+            // Keep the text still during playback and manual pause. An ended narration
+            // session must not hold auto-scroll simply because its last action was Pause.
+            val speaker = viewModel.readerSpeaker
+            val ttsPaused = speaker.state.isPlaying.value || (speaker.isActive.value && ReaderTextToSpeech.userPaused)
             if (!autoScrollPaused && !ttsPaused && viewBind.listView.height > 0) {
                 // Читаем скорость каждый тик — смена в настройках применяется на лету.
                 val speedPx = appPreferences.READER_AUTOSCROLL_SPEED.value * density
@@ -1146,6 +1139,10 @@ class ReaderActivity : BaseActivity() {
     }
 
     override fun onPause() {
+        if (!novelReaderInitialized) {
+            super.onPause()
+            return
+        }
         // Время читалки учитываем только на переднем плане (см. ReadingTimer).
         readingTimer.pause()
         // Автопрокрутка не должна двигать список, пока Activity не на экране.
@@ -1166,6 +1163,7 @@ class ReaderActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!novelReaderInitialized) return
         readingTimer.attach(viewModel.bookUrl)
         readingTimer.resume()
 
@@ -1173,8 +1171,6 @@ class ReaderActivity : BaseActivity() {
         if (appPreferences.READER_AUTOSCROLL_ENABLED.value) {
             autoScrollPaused = false
         }
-
-        NarratorMediaControlsService.maybeAutoResume()
 
         // Сброс текущего флага — семантика поля: каждый возврат в приложение снова
         // разрешает реальный жест (TOUCH_SCROLL) как триггер догрузки глав
@@ -1229,7 +1225,8 @@ class ReaderActivity : BaseActivity() {
         val item = viewModel.items.getOrNull(firstVisibleItemIndex) ?: return
         if (item !is ReaderItem.Position) return
 
-        val offset = viewBind.listView.run { getChildAt(0).top - paddingTop }
+        val firstChild = viewBind.listView.getChildAt(0) ?: return
+        val offset = firstChild.top - viewBind.listView.paddingTop
         viewModel.readingCurrentChapter = ChapterState(
             chapterUrl = item.chapterUrl,
             chapterItemPosition = item.chapterItemPosition,

@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Dreamora</string>
+    <string name="library_book_count">كتب على رفّك</string>
     <string name="title_library">المكتبة</string>
     <string name="title_finder">الباحث</string>
     <string name="title_extensions">الإضافات</string>

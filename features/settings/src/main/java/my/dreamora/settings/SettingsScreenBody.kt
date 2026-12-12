@@ -4,10 +4,14 @@ import androidx.compose.material.icons.outlined.MenuBook
 import my.dreamora.settings.sections.SettingsLayout
 import my.dreamora.settings.sections.SettingsReading
 import my.dreamora.settings.sections.SettingsStats
+import my.dreamora.settings.sections.SettingsNarration
+import my.dreamora.settings.sections.narrationModeName
 import my.dreamora.settings.ui.PremiumSearchField
-import my.dreamora.settings.ui.PremiumSettingsCard
+import my.dreamora.settings.ui.SettingsNavItem
+import my.dreamora.settings.ui.SettingsPanel
 import my.dreamora.settings.ui.SettingsDivider
 import my.dreamora.settings.ui.SettingsTabRow
+import my.dreamora.settings.ui.SettingsTitleBar
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Palette
@@ -15,6 +19,8 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material.icons.outlined.Update
@@ -29,12 +35,15 @@ import my.dreamora.settings.ui.label
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -45,14 +54,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -79,6 +92,7 @@ import my.dreamora.settings.sections.SettingsRegexCleanup
 import my.dreamora.settings.sections.SettingsSources
 import my.dreamora.settings.sections.SettingsSupport
 import my.dreamora.settings.sections.SettingsAbout
+import my.dreamora.text_to_speech.engine.NarrationRuntime
 
 /**
  * One tab of the settings screen. Tabs keep the groups NoveLA has always had —
@@ -87,32 +101,39 @@ import my.dreamora.settings.sections.SettingsAbout
  */
 private data class SettingsTab(
     val labelRes: Int,
+    val icon: ImageVector,
     val groups: Set<SettingsGroup>,
 )
 
 private val settingsTabs = listOf(
     SettingsTab(
         labelRes = my.dreamora.strings.R.string.settings_group_general,
+        icon = Icons.Outlined.Palette,
         groups = setOf(SettingsGroup.Appearance, SettingsGroup.Stats),
     ),
     SettingsTab(
         labelRes = my.dreamora.strings.R.string.settings_group_reading,
-        groups = setOf(SettingsGroup.Reading, SettingsGroup.Layout),
+        icon = Icons.Outlined.MenuBook,
+        groups = setOf(SettingsGroup.Narration, SettingsGroup.Reading, SettingsGroup.Layout),
     ),
     SettingsTab(
         labelRes = my.dreamora.strings.R.string.settings_group_library,
+        icon = Icons.Outlined.ViewModule,
         groups = setOf(SettingsGroup.Library, SettingsGroup.Sources),
     ),
     SettingsTab(
         labelRes = my.dreamora.strings.R.string.settings_group_data,
+        icon = Icons.Outlined.Storage,
         groups = setOf(SettingsGroup.Storage, SettingsGroup.Backup),
     ),
     SettingsTab(
         labelRes = my.dreamora.strings.R.string.settings_group_translation,
+        icon = Icons.Outlined.Translate,
         groups = setOf(SettingsGroup.Translation, SettingsGroup.Network),
     ),
     SettingsTab(
         labelRes = my.dreamora.strings.R.string.settings_group_about,
+        icon = Icons.Outlined.Info,
         groups = setOf(SettingsGroup.Support),
     ),
 )
@@ -164,6 +185,7 @@ internal fun SettingsScreenBody(
     onExportLogs: () -> Unit = {},
     reading: ReadingPreferences? = null,
     layout: LayoutPreferences? = null,
+    narration: NarrationRuntime? = null,
     groups: Set<SettingsGroup>? = null,
     onOpenGroup: (SettingsGroup) -> Unit = {},
 ) {
@@ -183,7 +205,8 @@ internal fun SettingsScreenBody(
     }
 
     val showNovelPromptsDialog = remember { mutableStateOf(false) }
-    val searchQuery = rememberSaveable { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showSearch by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     val currentLanguageObj = remember(state.currentLanguage.value) {
@@ -192,7 +215,7 @@ internal fun SettingsScreenBody(
     }
 
     fun matchesText(spec: SettingsGroupSpec): Boolean {
-        val q = searchQuery.value.trim().lowercase()
+        val q = searchQuery.trim().lowercase()
         if (q.isEmpty()) return true
         return spec.title.lowercase().contains(q) ||
             spec.summary.lowercase().contains(q) ||
@@ -219,6 +242,14 @@ internal fun SettingsScreenBody(
                     onLanguageChange = onLanguageChange,
                 )
             },
+        ),
+        SettingsGroupSpec(
+            group = SettingsGroup.Narration,
+            title = SettingsGroup.Narration.label(),
+            summary = SettingsGroup.Narration.hint(),
+            icon = Icons.Outlined.Headphones,
+            keywords = listOf("tts", "text to speech", "supertonic", "voice", "audiobook", "offline audio"),
+            content = { narration?.let { SettingsNarration(it) } },
         ),
         SettingsGroupSpec(
             group = SettingsGroup.Reading,
@@ -414,87 +445,88 @@ internal fun SettingsScreenBody(
             icon = Icons.Outlined.FavoriteBorder,
             keywords = listOf("support", "about", "donate", "telegram", "github", "credits", "version", "logs"),
             content = {
-                SettingsSupport(onExportLogs = onExportLogs)
-                SettingsDivider()
                 SettingsAbout(appVersion = state.appVersion)
+                SettingsDivider()
+                SettingsSupport(onExportLogs = onExportLogs)
             },
         ),
     )
 
-    val searching = searchQuery.value.isNotBlank()
-    val visibleSpecs = remember(specs, searchQuery.value, expanded, selectedTab) {
-        specs.filter { spec ->
-            val inScope = expanded || searching || spec.group in settingsTabs[selectedTab].groups
-            inScope && matchesText(spec)
-        }
+    val searching = !expanded && searchQuery.isNotBlank()
+    val tab = settingsTabs.getOrElse(selectedTab) { settingsTabs.first() }
+    val visibleSpecs = specs.filter { spec ->
+        val inScope = if (groups != null) spec.group in groups else searching || spec.group in tab.groups
+        inScope && (spec.group != SettingsGroup.Narration || narration != null) && matchesText(spec)
     }
 
-    if (expanded) {
-        // A single group, opened as its own screen (deep link / SettingsGroupActivity).
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(top = DreamoraSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
+            modifier = Modifier.widthIn(max = 720.dp).fillMaxSize().imePadding(),
         ) {
-            visibleSpecs.forEach { spec ->
-                PremiumSettingsCard(
-                    title = spec.title,
-                    icon = spec.icon,
-                ) {
-                    spec.content()
+            if (!expanded) {
+                SettingsTitleBar(
+                    title = stringResource(R.string.title_settings),
+                    searching = showSearch,
+                    onToggleSearch = {
+                        showSearch = !showSearch
+                        if (!showSearch) searchQuery = ""
+                    },
+                )
+                if (showSearch) {
+                    PremiumSearchField(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        onClear = { searchQuery = "" },
+                    )
+                } else {
+                    SettingsTabRow(
+                        tabs = settingsTabs.map { stringResource(it.labelRes) to it.icon },
+                        selectedIndex = settingsTabs.indexOf(tab),
+                        onSelect = { selectedTab = it },
+                    )
                 }
             }
-            Spacer(modifier = Modifier.height(DreamoraSpacing.navBarClearance))
-        }
-        return
-    }
-
-    // Tabbed hub: a chip tab strip, the search field, then the tab's sections as cards.
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = DreamoraSpacing.xs),
-    ) {
-        SettingsTabRow(
-            tabs = settingsTabs.map { stringResource(id = it.labelRes) },
-            selectedIndex = selectedTab,
-            onSelect = { selectedTab = it },
-        )
-
-        PremiumSearchField(
-            query = searchQuery.value,
-            onQueryChange = { searchQuery.value = it },
-            onClear = { searchQuery.value = "" },
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DreamoraSpacing.screenH),
-            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
-        ) {
-            visibleSpecs.forEach { spec ->
-                PremiumSettingsCard(
-                    title = spec.title,
-                    icon = spec.icon,
+            key(tab, searching, groups) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(
+                        start = DreamoraSpacing.screenH,
+                        end = DreamoraSpacing.screenH,
+                        top = DreamoraSpacing.md,
+                        bottom = if (expanded) DreamoraSpacing.xl else DreamoraSpacing.navBarClearance,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
                 ) {
-                    spec.content()
+                    items(visibleSpecs, key = { it.group.name }) { spec ->
+                        SettingsPanel {
+                            if (!expanded && (searching || spec.group == SettingsGroup.Narration)) {
+                                val currentNarration = if (spec.group == SettingsGroup.Narration) narration else null
+                                val summary = if (currentNarration != null) {
+                                    val profile by currentNarration.settings.collectAsStateWithLifecycle()
+                                    narrationModeName(profile.mode)
+                                } else spec.summary
+                                SettingsNavItem(
+                                    icon = spec.icon,
+                                    title = spec.title,
+                                    subtitle = summary,
+                                    onClick = { onOpenGroup(spec.group) },
+                                )
+                            } else {
+                                spec.content()
+                            }
+                        }
+                    }
+                    if (visibleSpecs.isEmpty()) item {
+                        DreamoraEmptyState(
+                            icon = Icons.Outlined.Search,
+                            title = stringResource(R.string.settings_nothing_matches_title),
+                            message = "",
+                            modifier = Modifier.padding(top = DreamoraSpacing.xl),
+                        )
+                    }
                 }
             }
         }
-
-        if (visibleSpecs.isEmpty()) {
-            DreamoraEmptyState(
-                icon = Icons.Outlined.Search,
-                title = stringResource(my.dreamora.strings.R.string.settings_nothing_matches_title),
-                message = stringResource(my.dreamora.strings.R.string.settings_nothing_matches_message),
-                modifier = Modifier.padding(top = DreamoraSpacing.xl),
-            )
-        }
-        Spacer(modifier = Modifier.height(DreamoraSpacing.navBarClearance))
     }
 
     if (showNovelPromptsDialog.value) {
