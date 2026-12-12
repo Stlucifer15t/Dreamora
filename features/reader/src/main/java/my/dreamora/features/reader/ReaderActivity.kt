@@ -1117,16 +1117,10 @@ class ReaderActivity : BaseActivity() {
         val density = resources.displayMetrics.density
         var totalPixels = 0f
         while (isActive) {
-            // Пауза при озвучке: TTS говорит (isSpeaking) или пользователь поставил
-            // TTS на паузу (userPaused). Возобновление — только после полной остановки
-            // TTS (floating player → requestTtsStop → stop(), userPaused=false).
-            // Ни автопрокрутка, ни TTS-follow не ставят userHasScrolled=true: флаг
-            // выставляется только по SCROLL_STATE_TOUCH_SCROLL, а FLING от программного
-            // smooth-scroll мы больше не ловим. Поэтому авто-стоп TTS в updateInfoViewTo
-            // (userHasScrolled && isActive && !isSpeaking && chapterIndex >= ttsCurrent+1
-            // → stop()) не срабатывает на границе глав — приостановленная сессия TTS
-            // переживает автопрокрутку.
-            val ttsPaused = viewModel.readerSpeaker.isSpeaking.value || ReaderTextToSpeech.userPaused
+            // Keep the text still during playback and manual pause. An ended narration
+            // session must not hold auto-scroll simply because its last action was Pause.
+            val speaker = viewModel.readerSpeaker
+            val ttsPaused = speaker.state.isPlaying.value || (speaker.isActive.value && ReaderTextToSpeech.userPaused)
             if (!autoScrollPaused && !ttsPaused && viewBind.listView.height > 0) {
                 // Читаем скорость каждый тик — смена в настройках применяется на лету.
                 val speedPx = appPreferences.READER_AUTOSCROLL_SPEED.value * density
