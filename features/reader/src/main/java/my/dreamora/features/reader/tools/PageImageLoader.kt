@@ -150,7 +150,7 @@ class PageImageLoader @Inject constructor(
      * скачанная глава) — без сети. Для плашки «Загрузка N/M · %» в
      * манга-ридере: честный счётчик, а не оценка.
      */
-    suspend fun countReadyPages(chapterUrl: String, pages: List<MangaPage>): Int =
+    internal suspend fun countReadyPages(chapterUrl: String, pages: List<MangaPage>): Int =
         withContext(Dispatchers.IO) {
             if (pages.isEmpty()) return@withContext 0
             val local = downloadedPageChaptersStore.localPageUrls(chapterUrl)
