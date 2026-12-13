@@ -98,6 +98,19 @@ class DownloadedPageChaptersStore @Inject constructor(
     }
 
     /**
+     * URL страниц скачанной главы, файлы которых реально лежат на диске.
+     * Один запрос в БД на главу — для счётчика готовности страниц ридера
+     * (плашка «Загрузка N/M · %»), без запроса на каждую страницу.
+     */
+    suspend fun localPageUrls(chapterUrl: String): Set<String> = withContext(Dispatchers.IO) {
+        val row = dao.get(chapterUrl) ?: return@withContext emptySet()
+        val pages = decodePages(row.pages) ?: return@withContext emptySet()
+        pages.filterIndexed { index, url ->
+            pageFile(chapterUrl, index, url).let { it.exists() && it.length() > 0 }
+        }.toSet()
+    }
+
+    /**
      * Скачивает страницы главы в приложение (оригиналы, без пересжатия).
      * Уже скачанные файлы переиспользуются (ретраи после частичного успеха
      * не качают заново). Возвращает СУММАРНЫЙ РАЗМЕР СОХРАНЁННЫХ байт —

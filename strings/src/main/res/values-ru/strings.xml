@@ -1247,7 +1247,12 @@
     <string name="manga_reader_prev_chapter">Предыдущая глава</string>
     <string name="manga_reader_next_chapter">Следующая глава</string>
     <string name="manga_reader_chapter_loading">Загрузка главы…</string>
+    <string name="manga_reader_chapter_loading_progress">Загрузка %1$d/%2$d · %3$d%%</string>
     <string name="manga_reader_page_of">%1$d / %2$d</string>
+    <string name="manga_reader_page_of_percent">%1$d / %2$d · %3$d%%</string>
+    <string name="manga_reader_reading_direction">Направление чтения</string>
+    <string name="manga_reader_direction_rtl">Справа налево</string>
+    <string name="manga_reader_direction_ltr">Слева направо</string>
     <string name="manga_reader_end_of_book">Вы дочитали книгу до конца</string>
     <string name="manga_reader_invalid_chapter">Эту главу нельзя открыть в манга-ридере.</string>
     <string name="manga_reader_download_on_open">Скачивать главу при открытии</string>
@@ -1513,6 +1518,8 @@
     <string name="library_test_notification_blocked">Уведомления для Dreamora выключены. Включите их в настройках системы.</string>
     <string name="video_load_preparing">Загрузка… %1$.1f с</string>
     <string name="video_load_buffering">Буферизация… %1$.1f с</string>
+    <string name="video_load_preparing_percent">Загрузка… %1$d%% · %2$.1f с</string>
+    <string name="video_load_buffering_percent">Буферизация… %1$d%% · %2$.1f с</string>
     <string name="video_load_ready">Готово за %1$.1f с</string>
     <string name="video_sleep_title">Таймер сна</string>
     <string name="video_sleep_off">Выкл.</string>

@@ -542,6 +542,14 @@ class AppPreferences @Inject constructor(
         override var value by SharedPreference_Boolean(name, preferences, true)
     }
 
+    /**
+     * Направление листания пейджера: false — RTL (манга, первая страница
+     * справа), true — LTR (западные комиксы). Лента направление не использует.
+     */
+    val MANGA_READER_LTR = object : Preference<Boolean>("MANGA_READER_LTR") {
+        override var value by SharedPreference_Boolean(name, preferences, false)
+    }
+
     val MANGA_READER_KEEP_SCREEN_ON = object : Preference<Boolean>("MANGA_READER_KEEP_SCREEN_ON") {
         override var value by SharedPreference_Boolean(name, preferences, false)
     }

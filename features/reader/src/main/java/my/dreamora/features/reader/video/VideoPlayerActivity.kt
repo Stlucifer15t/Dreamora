@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +49,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -189,21 +192,39 @@ private sealed interface SleepTimer {
     data object EndOfEpisode : SleepTimer
 }
 
+/** Подпись скорости: целая — без дробной части («2x»), иначе «1.5x». */
+private fun formatSpeed(factor: Float): String =
+    if (factor % 1f == 0f) "${factor.toInt()}x" else "${factor}x"
+
 /**
  * Плашка загрузки: показывает реальное время, сколько плеер ждёт (до кадра или при буферизации),
- * и на 2.5 с — за сколько стартовал. Ничего не оценивает — только секунды от часов.
+ * процент буфера и на 2.5 с — за сколько стартовал. Ничего не оценивает — только секунды от часов.
  */
 @Composable
-private fun VideoLoadPill(status: LoadStatus, modifier: Modifier = Modifier) {
+private fun VideoLoadPill(
+    status: LoadStatus,
+    bufferedPercent: () -> Int,
+    modifier: Modifier = Modifier,
+) {
     val now by produceState(initialValue = SystemClock.elapsedRealtime(), status) {
         while (true) {
             value = SystemClock.elapsedRealtime()
             delay(100)
         }
     }
+    // Процент буфера читаем на каждом тике: он растёт, пока плеер готовит поток.
+    val percent = bufferedPercent().coerceIn(0, 100)
     val text = when (status.phase) {
-        LoadPhase.Preparing -> stringResource(R.string.video_load_preparing, (now - status.sinceMs) / 1000f)
-        LoadPhase.Buffering -> stringResource(R.string.video_load_buffering, (now - status.sinceMs) / 1000f)
+        LoadPhase.Preparing -> stringResource(
+            R.string.video_load_preparing_percent,
+            percent,
+            (now - status.sinceMs) / 1000f,
+        )
+        LoadPhase.Buffering -> stringResource(
+            R.string.video_load_buffering_percent,
+            percent,
+            (now - status.sinceMs) / 1000f,
+        )
         LoadPhase.Ready -> stringResource(R.string.video_load_ready, (status.readyAfterMs ?: 0L) / 1000f)
     }
     Surface(
@@ -211,12 +232,27 @@ private fun VideoLoadPill(status: LoadStatus, modifier: Modifier = Modifier) {
         shape = RoundedCornerShape(16.dp),
         color = Color.Black.copy(alpha = 0.6f),
     ) {
-        Text(
-            text = text,
-            color = Color.White,
-            style = MaterialTheme.typography.labelLarge,
+        Column(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = text,
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+            )
+            // Полоса буфера: видна, пока идёт подготовка/буферизация.
+            if (status.phase != LoadPhase.Ready) {
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { percent / 100f },
+                    modifier = Modifier
+                        .width(120.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                )
+            }
+        }
     }
 }
 
@@ -334,11 +370,7 @@ private fun GestureHudOverlay(state: ComposeState<GestureHud?>) {
                         is GestureHud.Speed -> {
                             Icon(Icons.Rounded.Speed, contentDescription = null)
                             Text(
-                                // Целая скорость — без дробной части, как в панели
-                                // («2x»), иначе «1.5x».
-                                text = if (shown.factor % 1f == 0f) {
-                                    "${shown.factor.toInt()}x"
-                                } else "${shown.factor}x",
+                                text = formatSpeed(shown.factor),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                         }
@@ -435,7 +467,15 @@ class VideoPlayerActivity : ComponentActivity() {
     private val playerListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateKeepScreenOn()
         override fun onPlaybackStateChanged(playbackState: Int) = updateKeepScreenOn()
+        // Скорость меняется и жестом (long-press), и из панели: чип в шапке
+        // читает это состояние, поэтому держим его в синхроне с плеером.
+        override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+            playbackSpeedState = playbackParameters.speed
+        }
     }
+
+    /** Текущая скорость воспроизведения (1f — обычная): чип в шапке. */
+    private var playbackSpeedState by mutableStateOf(1f)
 
     companion object {
         fun start(context: Context, bookUrl: String, chapterUrl: String) {
@@ -598,12 +638,9 @@ class VideoPlayerActivity : ComponentActivity() {
                         // значение читает только оверлей, Ready от HUD не
                         // перекомпозуется (обновления идут на каждом кадре drag'а).
                         val gestureHud = remember(video.url) { mutableStateOf<GestureHud?>(null) }
-                        // Скорость вне gestureSettings: панель читает её при
-                        // открытии (плеер — не Compose-состояние) и пишет по чипу.
-                        var playbackSpeed by remember(video.url) { mutableStateOf(1f) }
-                        LaunchedEffect(showPlayerMenu) {
-                            if (showPlayerMenu) playbackSpeed = player?.playbackParameters?.speed ?: 1f
-                        }
+                        // Скорость живёт в состоянии Activity (слушатель плеера
+                        // держит её в синхроне): панель и чип в шапке читают одно.
+                        val playbackSpeed = playbackSpeedState
                         if (showVariantDialog) {
                             VariantDialog(
                                 videos = s.videos,
@@ -703,6 +740,9 @@ class VideoPlayerActivity : ComponentActivity() {
                                     onVideoFormatCountChanged = { videoFormatCount = it },
                                     onPlayerCreated = { created ->
                                         player = created
+                                        // Новая сессия плеера стартует с 1x —
+                                        // чип скорости не должен «залипнуть».
+                                        playbackSpeedState = created.playbackParameters.speed
                                         // C1: слушатель гейта экрана; текущее
                                         // состояние применяем сразу (при входе
                                         // с paused-плеером флаг не «залипнет»).
@@ -900,6 +940,14 @@ class VideoPlayerActivity : ComponentActivity() {
                                         ) {
                                             Text(stringResource(R.string.video_open_in_other))
                                         }
+                                        // Скорость, если она не обычная: чип
+                                        // открывает панель настроек (там выбор).
+                                        if (playbackSpeed != 1f) TextButton(
+                                            onClick = { showPlayerMenu = true },
+                                            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                        ) {
+                                            Text(formatSpeed(playbackSpeed))
+                                        }
                                         when (val timer = sleepTimer) {
                                             is SleepTimer.Minutes -> SleepCountdownText(timer.endAtMs)
                                             SleepTimer.EndOfEpisode -> Text(
@@ -926,6 +974,8 @@ class VideoPlayerActivity : ComponentActivity() {
                             if (!inPip && (loadStatus.phase != LoadPhase.Ready || loadStatus.readyAfterMs != null)) {
                                 VideoLoadPill(
                                     status = loadStatus,
+                                    // Процент буфера текущего плеера (0..100).
+                                    bufferedPercent = { player?.bufferedPercentage ?: 0 },
                                     modifier = Modifier.align(Alignment.Center),
                                 )
                             }
@@ -1052,7 +1102,7 @@ class VideoPlayerActivity : ComponentActivity() {
                             ),
                             actions = VideoSettingsPanelActions(
                                 onPlaybackSpeedChange = { speed ->
-                                    playbackSpeed = speed
+                                    playbackSpeedState = speed
                                     player?.let { it.playbackParameters = PlaybackParameters(speed) }
                                 },
                                 onSeekStepChange = { ms ->

@@ -146,6 +146,18 @@ class PageImageLoader @Inject constructor(
     }
 
     /**
+     * Сколько страниц главы уже готово локально (кэш page_images или
+     * скачанная глава) — без сети. Для плашки «Загрузка N/M · %» в
+     * манга-ридере: честный счётчик, а не оценка.
+     */
+    suspend fun countReadyPages(chapterUrl: String, pages: List<MangaPage>): Int =
+        withContext(Dispatchers.IO) {
+            if (pages.isEmpty()) return@withContext 0
+            val local = downloadedPageChaptersStore.localPageUrls(chapterUrl)
+            pages.count { page -> page.url in local || cachedFileFor(page.url) != null }
+        }
+
+    /**
      * Префетч страниц манга-ридера (следующие страницы текущей главы).
      * Ошибки игнорируются — load() при показе повторит запрос.
      * Все страницы запускаются сразу, семафор ограничивает число

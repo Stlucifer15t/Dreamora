@@ -213,6 +213,24 @@ private fun ReadingModePage(
                 checked = settings.tappingInverted,
                 onCheckedChange = actions::setTappingInverted,
             )
+            // Направление листания пейджера (Mihon/Usagi-стиль): манга — RTL,
+            // западные комиксы — LTR. Смена пересоздаёт вьюер с текущей страницы.
+            ChipSettingItem(
+                titleRes = R.string.manga_reader_reading_direction,
+                chips = listOf(
+                    chip(
+                        labelRes = R.string.manga_reader_direction_rtl,
+                        selected = !settings.pagerLtr,
+                        onClick = { actions.setPagerLtr(false) },
+                    ),
+                    chip(
+                        labelRes = R.string.manga_reader_direction_ltr,
+                        selected = settings.pagerLtr,
+                        onClick = { actions.setPagerLtr(true) },
+                    ),
+                ),
+                singleLine = true,
+            )
             SwitchSettingItem(
                 titleRes = R.string.manga_reader_transitions_pager,
                 checked = settings.transitionsPager,

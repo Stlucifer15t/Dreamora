@@ -389,6 +389,7 @@ internal class MangaReaderViewModel @Inject constructor(
         webtoonSidePadding = appPreferences.MANGA_READER_WEBTOON_SIDE_PADDING.value,
         navModePager = MangaNavigationMode.fromPreference(appPreferences.MANGA_READER_NAV_MODE_PAGER.value),
         navModeWebtoon = MangaNavigationMode.fromPreference(appPreferences.MANGA_READER_NAV_MODE_WEBTOON.value),
+        pagerLtr = appPreferences.MANGA_READER_LTR.value,
         tappingInverted = appPreferences.MANGA_READER_TAPPING_INVERTED.value,
         singleTapToOpenSettings = appPreferences.READER_SINGLE_TAP_TO_OPEN_SETTINGS.value,
         downloadOnOpen = appPreferences.MANGA_READER_DOWNLOAD_ON_OPEN.value,
@@ -434,6 +435,9 @@ internal class MangaReaderViewModel @Inject constructor(
 
         override fun setNavModeWebtoon(mode: MangaNavigationMode) =
             set(appPreferences.MANGA_READER_NAV_MODE_WEBTOON, mode.value)
+
+        override fun setPagerLtr(enabled: Boolean) =
+            set(appPreferences.MANGA_READER_LTR, enabled)
 
         override fun setTappingInverted(enabled: Boolean) =
             set(appPreferences.MANGA_READER_TAPPING_INVERTED, enabled)
