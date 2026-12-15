@@ -928,7 +928,6 @@
     <string name="manga_reader_prev_chapter">Previous chapter</string>
     <string name="manga_reader_next_chapter">Next chapter</string>
     <string name="manga_reader_chapter_loading">Loading chapter…</string>
-    <string name="manga_reader_chapter_loading_progress">Loading %1$d/%2$d · %3$d%%</string>
     <string name="manga_reader_page_of">%1$d / %2$d</string>
     <string name="manga_reader_page_of_percent">%1$d / %2$d · %3$d%%</string>
     <string name="manga_reader_reading_direction">Reading direction</string>
@@ -1136,7 +1135,7 @@
     <string name="compat_uninstall">Remove</string>
     <string name="compat_empty_title">No repositories yet</string>
     <string name="compat_empty_message">Paste a repository URL, or pick a Legado-style bookSource.json file — the format is detected from the content.</string>
-    <string name="compat_summary_empty">Legado JSON, Mihon/keiyoushi, LNReader, Mangayomi — add a repository URL</string>
+    <string name="compat_summary_empty">Legado, LNReader, Usagi manga jars, Nuvio providers — add a repository URL</string>
     <string name="compat_summary_counts">%1$d repositories · %2$d sources installed</string>
     <string name="compat_subtitle">Paste a repository URL — the format is detected from the content.</string>
     <string name="for_you_highest_rated">Highest rated</string>

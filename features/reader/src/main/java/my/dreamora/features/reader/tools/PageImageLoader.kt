@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import my.dreamora.core.AppCacheConfig
 import my.dreamora.core.addLocalUriPrefix
@@ -84,6 +85,13 @@ class PageImageLoader @Inject constructor(
 
     // Дедупликация одновременных загрузок одной страницы (скролл + префетч).
     private val inflight = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<PageImage?>>()
+
+    // Слушатели прогресса загрузки по URL: видимый холдер может присоединиться
+    // к уже идущему префетчу, поэтому прогресс хранится отдельно от вызывающего.
+    private val progressListeners =
+        java.util.concurrent.ConcurrentHashMap<String, MutableSet<(Long, Long) -> Unit>>()
+    private val lastProgress =
+        java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Long>>()
     private val prefetchScope = CoroutineScope(
         SupervisorJob() + Dispatchers.IO.limitedParallelism(PREFETCH_PARALLELISM)
     )
@@ -146,18 +154,6 @@ class PageImageLoader @Inject constructor(
     }
 
     /**
-     * Сколько страниц главы уже готово локально (кэш page_images или
-     * скачанная глава) — без сети. Для плашки «Загрузка N/M · %» в
-     * манга-ридере: честный счётчик, а не оценка.
-     */
-    internal suspend fun countReadyPages(chapterUrl: String, pages: List<MangaPage>): Int =
-        withContext(Dispatchers.IO) {
-            if (pages.isEmpty()) return@withContext 0
-            val local = downloadedPageChaptersStore.localPageUrls(chapterUrl)
-            pages.count { page -> page.url in local || cachedFileFor(page.url) != null }
-        }
-
-    /**
      * Префетч страниц манга-ридера (следующие страницы текущей главы).
      * Ошибки игнорируются — load() при показе повторит запрос.
      * Все страницы запускаются сразу, семафор ограничивает число
@@ -186,12 +182,58 @@ class PageImageLoader @Inject constructor(
      *
      * Сначала ищем локально скачанную копию (скачанная глава = оффлайн
      * чтение без сети): файл уже лежит в скачанном виде.
+     *
+     * [onProgress] получает (загружено байт, всего байт); total = -1, когда
+     * сервер не прислал Content-Length. Колбэк может вызываться не с UI-потока.
      */
-    suspend fun load(chapterUrl: String, url: String): PageImage? {
+    suspend fun load(
+        chapterUrl: String,
+        url: String,
+        onProgress: ((loadedBytes: Long, totalBytes: Long) -> Unit)? = null,
+    ): PageImage? {
+        val unregister = registerProgressListener(url, onProgress)
+        try {
+            return loadInternal(chapterUrl, url)
+        } finally {
+            unregister?.invoke()
+            if (!inflight.containsKey(url)) lastProgress.remove(url)
+        }
+    }
+
+    private fun registerProgressListener(
+        url: String,
+        listener: ((Long, Long) -> Unit)?,
+    ): (() -> Unit)? {
+        if (listener == null) return null
+        val listeners = progressListeners.computeIfAbsent(url) {
+            java.util.Collections.newSetFromMap(
+                java.util.concurrent.ConcurrentHashMap<(Long, Long) -> Unit, Boolean>(),
+            )
+        }
+        listeners.add(listener)
+        lastProgress[url]?.let { (loaded, total) ->
+            runCatching { listener(loaded, total) }
+        }
+        return {
+            listeners.remove(listener)
+            if (listeners.isEmpty()) progressListeners.remove(url, listeners)
+        }
+    }
+
+    private fun reportProgress(url: String, loadedBytes: Long, totalBytes: Long) {
+        lastProgress[url] = loadedBytes to totalBytes
+        val listeners = progressListeners[url]?.toList().orEmpty()
+        listeners.forEach { listener -> runCatching { listener(loadedBytes, totalBytes) } }
+    }
+
+    private suspend fun loadInternal(chapterUrl: String, url: String): PageImage? {
         if (url.startsWith(CBZ_SCHEME)) {
             val file = fileFor(url)
             if (file.exists() && file.length() > 0) {
-                decodeBounds(file)?.let { return PageImage(file, it.first, it.second) }
+                decodeBounds(file)?.let { dims ->
+                    reportProgress(url, file.length(), file.length())
+                    return PageImage(file, dims.first, dims.second)
+                }
                 file.delete()
             }
             inflight[url]?.let { return it.await() }
@@ -216,6 +258,7 @@ class PageImageLoader @Inject constructor(
             val dims = withContext(Dispatchers.IO) { decodeBounds(file) }
             if (dims != null) {
                 dimsCache[url] = dims
+                reportProgress(url, file.length(), file.length())
                 return PageImage(file, dims.first, dims.second)
             }
             // Файл есть, но не декодируется (повреждён/не картинка) — в сеть
@@ -258,8 +301,25 @@ class PageImageLoader @Inject constructor(
             zip.getInputStream(entry).use { stream ->
                 cacheDir.mkdirs()
                 val tmp = File(cacheDir, file.name + ".tmp")
+                val total = entry.size
+                var loaded = 0L
+                var lastReported = -1L
+                var lastPercent = -1
                 tmp.outputStream().use { out ->
-                    stream.copyTo(out, bufferSize = 8192)
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        ensureActive()
+                        val read = stream.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                        loaded += read
+                        val percent = if (total > 0) ((loaded * 100) / total).toInt() else -1
+                        if (loaded == total || loaded - lastReported >= 32 * 1024 || percent != lastPercent) {
+                            reportProgress(url, loaded, total)
+                            lastReported = loaded
+                            lastPercent = percent
+                        }
+                    }
                 }
                 if (!tmp.renameTo(file)) {
                     tmp.delete()
@@ -366,9 +426,13 @@ class PageImageLoader @Inject constructor(
     private suspend fun doLoad(url: String, refererUrl: String? = null): PageImage? = withContext(Dispatchers.IO) {
         val file = fileFor(url)
         if (file.exists() && file.length() > 0) {
-            decodeBounds(file)?.let { return@withContext PageImage(file, it.first, it.second) }
+            decodeBounds(file)?.let { dims ->
+                reportProgress(url, file.length(), file.length())
+                return@withContext PageImage(file, dims.first, dims.second)
+            }
             file.delete()
         }
+        var tmp: File? = null
         try {
             val request = Request.Builder()
                 .url(url)
@@ -380,17 +444,46 @@ class PageImageLoader @Inject constructor(
                     Timber.w("PageImageLoader: HTTP ${response.code} for $url")
                     return@withContext null
                 }
-                val bytes = response.body?.bytes() ?: return@withContext null
-                if (bytes.isEmpty()) return@withContext null
-                mutex.withLock {
-                    cacheDir.mkdirs()
-                    val tmp = File(cacheDir, file.name + ".tmp")
-                    tmp.writeBytes(bytes)
-                    if (!tmp.renameTo(file)) {
-                        tmp.delete()
-                        file.writeBytes(bytes)
+                val body = response.body ?: return@withContext null
+                val total = body.contentLength()
+                cacheDir.mkdirs()
+                val tmpFile = File(cacheDir, file.name + ".tmp")
+                tmp = tmpFile
+                var loaded = 0L
+                var lastReported = -1L
+                var lastPercent = -1
+                body.byteStream().use { input ->
+                    tmpFile.outputStream().use { out ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            ensureActive()
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            out.write(buffer, 0, read)
+                            loaded += read
+                            val percent = if (total > 0) ((loaded * 100) / total).toInt() else -1
+                            if (loaded == total || loaded - lastReported >= 32 * 1024 || percent != lastPercent) {
+                                reportProgress(url, loaded, total)
+                                lastReported = loaded
+                                lastPercent = percent
+                            }
+                        }
                     }
                 }
+                if (loaded == 0L) {
+                    tmpFile.delete()
+                    return@withContext null
+                }
+                // Только переименование файла — под мьютексом: параллельный
+                // evictAndTrim не должен увидеть полузаписанный .img.
+                mutex.withLock {
+                    if (!tmpFile.renameTo(file)) {
+                        tmpFile.copyTo(file, overwrite = true)
+                        tmpFile.delete()
+                    }
+                }
+                tmp = null
+                reportProgress(url, loaded, total)
                 // Кэш не должен расти бесконечно: после записи новой страницы
                 // ужимаем до лимита (LRU по lastModified). Вызов вне мутекса —
                 // evictAndTrim сам берёт mutex.
@@ -400,8 +493,10 @@ class PageImageLoader @Inject constructor(
         } catch (e: CancellationException) {
             // Отмена префетча (prune/пересборка окна) — не ошибка: пробрасываем
             // без E-лога, load() завершит deferred и перевыбросит отмену.
+            tmp?.delete()
             throw e
         } catch (e: Exception) {
+            tmp?.delete()
             Timber.e(e, "PageImageLoader: fetch failed for $url")
             file.delete()
             null

@@ -2,12 +2,17 @@ package my.dreamora.extension_compat.js
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import my.dreamora.core.Response
 import my.dreamora.extension_compat.lnreader.LnReaderSourceAdapter
-import my.dreamora.extension_compat.mangayomi.MangayomiSourceAdapter
+import my.dreamora.extension_compat.nuvio.NuvioSourceAdapter
 import my.dreamora.network.ImageRequestHeaders
+import my.dreamora.network.NetworkClient
+import okhttp3.CookieJar
+import okhttp3.Request
+import okhttp3.Response
 import my.dreamora.scraper.ActiveFilters
 import my.dreamora.scraper.LuaFilter
 import org.jsoup.Jsoup
@@ -41,6 +46,23 @@ class JsHostRuntimeTest {
                 body = body.toByteArray(Charsets.UTF_8),
             )
         }
+    }
+
+    /** NetworkClient that refuses everything: stream mapping needs no network. */
+    private class OfflineNetworkClient : NetworkClient {
+        override val cookieJar: CookieJar = CookieJar.NO_COOKIES
+
+        override suspend fun call(request: Request.Builder, followRedirects: Boolean): Response =
+            throw UnsupportedOperationException("offline test")
+
+        override suspend fun get(url: String): Response =
+            throw UnsupportedOperationException("offline test")
+
+        override suspend fun getWithHeaders(url: String, headers: Map<String, String>): Response =
+            throw UnsupportedOperationException("offline test")
+
+        override suspend fun get(url: android.net.Uri.Builder): Response =
+            throw UnsupportedOperationException("offline test")
     }
 
     private val lnPlugin = """
@@ -79,48 +101,6 @@ class JsHostRuntimeTest {
           }
         }
         module.exports = { default: new Sample() };
-    """.trimIndent()
-
-    private val mangayomiSource = """
-        const mangayomiSources = [{ name: "Mg Sample", baseUrl: "https://m.test", lang: "en", isManga: false, itemType: 2, version: "1" }];
-        class DefaultExtension extends MProvider {
-          constructor() { super(); this.base = this.source.baseUrl; }
-          getSourcePreferences() {
-            return [{ key: "base", editTextPreference: { title: "Base", value: "https://pref.test" } }];
-          }
-          getHeaders(url) { return { Referer: this.source.baseUrl }; }
-          async prefBase() { return new SharedPreferences().get("base"); }
-          async elementLinks() {
-            const doc = new Document('<a href="/x"><img data-src="/lazy.jpg"></a>');
-            return [doc.selectFirst("a").getHref, doc.selectFirst("img").getSrc];
-          }
-          async getPageList(url) { return [{ url: "/p/1.jpg" }, "/p/2.jpg"]; }
-          async getPopular(page) {
-            const res = await new Client().get(this.base + "/popular?page=" + page, {});
-            const doc = new Document(res.body);
-            return { list: doc.select(".item").map(e => ({ name: e.selectFirst("a").text, link: e.selectFirst("a").attr("href"), imageUrl: e.selectFirst("img").attr("src") })), hasNextPage: true };
-          }
-          getFilterList() {
-            return [
-              { type_name: "SelectFilter", name: "Sort", state: 0, values: [{ type_name: "SelectOption", name: "New", value: "new" }, { type_name: "SelectOption", name: "Old", value: "old" }] },
-              { type_name: "CheckBox", name: "Adult", state: false },
-              { type_name: "GroupFilter", name: "Genres", state: [{ type_name: "CheckBox", name: "Action", value: "action", state: false }] },
-              { type_name: "TextFilter", name: "Author", state: "" },
-              { type_name: "SortFilter", name: "Order", state: { index: 0, ascending: false }, values: [{ type_name: "SelectOption", name: "Date", value: "date" }] },
-            ];
-          }
-          async search(query, page, filters) {
-            const sort = filters[0].values[filters[0].state].value;
-            const adult = filters[1].state;
-            const genres = filters[2].state.filter(g => g.state).map(g => g.value);
-            return { list: [{ name: [query, sort, adult, genres.join("+"), filters[3].state, filters[4].state.index, filters[4].state.ascending].join("|"), link: "/s/1", imageUrl: "" }], hasNextPage: false };
-          }
-          async getDetail(url) {
-            return { name: "Detail " + url, imageUrl: "/cover.jpg", description: "Desc", genre: ["x", "y"], status: 0,
-              chapters: [{ name: "Ch1", url: "/ch/1", dateUpload: "1700000000000" }] };
-          }
-          async getHtmlContent(name, url) { return "<p>Novel text for " + name + "</p>"; }
-        }
     """.trimIndent()
 
     @Test
@@ -188,91 +168,6 @@ class JsHostRuntimeTest {
     }
 
     @Test
-    fun mangayomiAdapterMapsFiltersSearchDetailsAndContent() = runBlocking {
-        val http = CannedHttp()
-        val runtime = JsPluginRuntime.create(http, MemoryJsStorage(), scripts, scripts.mangayomi, "mangayomi")
-        try {
-            val meta = runtime.evaluate("__mgLoad(${jsString(mangayomiSource)})", "source.js")
-            assertTrue(meta!!.contains("\"name\":\"Mg Sample\""))
-
-            val adapter = MangayomiSourceAdapter(
-                id = "mangayomi:sample",
-                name = "Mg Sample",
-                baseUrl = "https://m.test",
-                contentType = "",
-                runtime = runtime,
-            )
-
-            http.body = """<div class="item"><a href="/m/1">Manga One</a><img src="/m1.jpg"></div>"""
-            val popular = adapter.getCatalogList(0)
-            assertTrue(popular is Response.Success)
-            val items = (popular as Response.Success).data.list
-            assertEquals(listOf("Manga One"), items.map { it.title })
-            assertEquals("https://m.test/m/1", items[0].url)
-            assertEquals("https://m.test/popular?page=1", http.urls.last())
-            // Covers are absolute, and the source's own getHeaders(url) is registered for them.
-            assertEquals("https://m.test/m1.jpg", items[0].coverImageUrl)
-            assertEquals(mapOf("Referer" to "https://m.test"), ImageRequestHeaders.headersFor("https://m.test/m1.jpg"))
-            // SharedPreferences falls back to the default the source declares.
-            assertEquals("\"https://pref.test\"", runtime.call("__mgDispatch", "prefBase", "[]"))
-            // Element.getHref and getSrc are properties in Mangayomi sources; lazy images use data-src.
-            assertEquals("[\"/x\",\"/lazy.jpg\"]", runtime.call("__mgDispatch", "elementLinks", "[]"))
-
-            val filters = adapter.getFilterList()
-            assertTrue(filters is Response.Success)
-            val list = (filters as Response.Success).data
-            assertEquals(5, list.size)
-            assertTrue(list[0] is LuaFilter.Select)
-            assertEquals("0", list[0].key)
-
-            val filtered = adapter.getCatalogFiltered(
-                0,
-                ActiveFilters(
-                    selectValues = mapOf("0" to "1"),
-                    switchValues = mapOf("1" to true),
-                    checkboxIncluded = mapOf("2" to listOf("action")),
-                    textValues = mapOf("3" to "Tolkien"),
-                ),
-            )
-            assertTrue(filtered is Response.Success)
-            assertEquals(
-                "|old|true|action|Tolkien|0|false",
-                (filtered as Response.Success).data.list.single().title,
-            )
-
-            val detailUrl = "https://m.test/novel/1"
-            val chapters = adapter.getChapterList(detailUrl)
-            assertTrue(chapters is Response.Success)
-            val chapterList = (chapters as Response.Success).data
-            assertEquals("https://m.test/ch/1", chapterList.single().url)
-            assertEquals(1700000000L, chapterList.single().uploaded)
-
-            val status = adapter.getBookStatus(detailUrl)
-            assertEquals("Ongoing", (status as Response.Success).data)
-            val cover = adapter.getBookCoverImageUrl(detailUrl)
-            assertEquals("https://m.test/cover.jpg", (cover as Response.Success).data)
-
-            val doc = Jsoup.parse("<html></html>", "https://m.test/ch/1")
-            assertEquals("<p>Novel text for Ch1</p>", adapter.getChapterText(doc))
-            assertEquals(null, adapter.getChapterPages(doc))
-
-            // Manga pages: absolute URLs, each with the source's headers registered for the image.
-            val mangaAdapter = MangayomiSourceAdapter(
-                id = "mangayomi:sample-manga",
-                name = "Mg Sample",
-                baseUrl = "https://m.test",
-                contentType = "manga",
-                runtime = runtime,
-            )
-            val pages = mangaAdapter.getChapterPages(Jsoup.parse("<html></html>", "https://m.test/ch/2"))
-            assertEquals(listOf("https://m.test/p/1.jpg", "https://m.test/p/2.jpg"), pages)
-            assertEquals(mapOf("Referer" to "https://m.test"), ImageRequestHeaders.headersFor("https://m.test/p/2.jpg"))
-        } finally {
-            runtime.close()
-        }
-    }
-
-    @Test
     fun formDataIsSentAsMultipart() = runBlocking {
         val http = CannedHttp(body = "ok")
         val runtime = JsPluginRuntime.create(http, MemoryJsStorage(), scripts, scripts.lnReader, "lnreader")
@@ -310,6 +205,168 @@ class JsHostRuntimeTest {
                 "aes.js",
             )
             assertEquals("hello novel", result)
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun currentLnReaderHostModulesAreAvailable() = runBlocking {
+        val runtime = JsPluginRuntime.create(CannedHttp(), MemoryJsStorage(), scripts, scripts.lnReader, "lnreader")
+        try {
+            val plugin = """
+                const { PluginError, checkResponse, assertNoChallenge, isPluginError } = require('@libs/pluginError');
+                const { utf8ToBytes, bytesToUtf8 } = require('@libs/utils');
+                const { encode, decode } = require('urlencode');
+                class Current {
+                  constructor() {
+                    this.id = 'current'; this.name = 'Current'; this.site = 'https://sample.test'; this.version = '3.0.0';
+                    this.filters = {
+                      tags: { type: 'MultiText', label: 'Tags', value: ['default'] },
+                    };
+                  }
+                  async popularNovels() {
+                    try {
+                      checkResponse({ ok: false, status: 404, url: 'https://sample.test/missing' }, {
+                        notFoundCode: PluginError.ChapterNotFound,
+                      });
+                      return [{ name: 'no error', path: '/x' }];
+                    } catch (e) {
+                      return [{
+                        name: [e.code, e.status, isPluginError(e), e.name].join('|'),
+                        path: '/x',
+                      }];
+                    }
+                  }
+                  async parseChapter() {
+                    let challengeCode = '';
+                    try {
+                      assertNoChallenge('<title>Just a moment...</title>', 'https://sample.test/a', 'https://sample.test/a');
+                    } catch (e) {
+                      challengeCode = e.code;
+                    }
+                    return challengeCode + '|' + bytesToUtf8(utf8ToBytes(decode(encode('héllo'))));
+                  }
+                }
+                module.exports = { default: new Current() };
+            """.trimIndent()
+            runtime.evaluate("__lnLoad(${jsString(plugin)})", "plugin.js")
+
+            val popular = runtime.call(
+                "__lnDispatch",
+                "popularNovels",
+                """[1,{"showLatestNovels":false,"filters":{}}]""",
+            )
+            val first = Json.parseToJsonElement(popular!!).jsonArray.single().jsonObject
+            assertEquals(
+                "Chapter not found (404), it may have been removed from this source.|404|true|PluginError",
+                first["name"]?.jsonPrimitive?.content,
+            )
+            assertEquals(
+                "\"Captcha error, please open in webview|héllo\"",
+                runtime.call("__lnDispatch", "parseChapter", """["/chapter/1"]"""),
+            )
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun multiTextFiltersAreSentToLnReaderPlugins() = runBlocking {
+        val runtime = JsPluginRuntime.create(CannedHttp(), MemoryJsStorage(), scripts, scripts.lnReader, "lnreader")
+        try {
+            val plugin = """
+                class Tagged {
+                  constructor() {
+                    this.id = 'tagged'; this.name = 'Tagged'; this.site = 'https://sample.test'; this.version = '1.0.0';
+                  }
+                  async popularNovels(page, { filters }) {
+                    return [{ name: filters.tags.value.join('+'), path: '/novel/1' }];
+                  }
+                }
+                module.exports = { default: new Tagged() };
+            """.trimIndent()
+            runtime.evaluate("__lnLoad(${jsString(plugin)})", "plugin.js")
+            val filters = Json.parseToJsonElement(
+                """{"tags":{"type":"MultiText","label":"Tags","value":["default"]}}""",
+            ).jsonObject
+            val adapter = LnReaderSourceAdapter(
+                id = "lnreader:tagged",
+                name = "Tagged",
+                baseUrl = "https://sample.test",
+                runtime = runtime,
+                filters = filters,
+                hasSearch = false,
+                hasPages = false,
+            )
+
+            val listed = adapter.getFilterList()
+            assertTrue(listed is Response.Success)
+            assertTrue((listed as Response.Success).data.single() is LuaFilter.TagInput)
+
+            val filtered = adapter.getCatalogFiltered(
+                0,
+                ActiveFilters(tagInputValues = mapOf("tags" to listOf("action", "fantasy"))),
+            )
+            assertTrue(filtered is Response.Success)
+            assertEquals(
+                "action+fantasy",
+                (filtered as Response.Success).data.list.single().title,
+            )
+
+            val unfiltered = adapter.getCatalogList(0)
+            assertEquals(
+                "default",
+                (unfiltered as Response.Success).data.list.single().title,
+            )
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun nuvioProviderResolvesStreamsThroughAdapter() = runBlocking {
+        val http = CannedHttp(body = "<html><body><b>720p</b></body></html>")
+        val runtime = JsPluginRuntime.create(http, MemoryJsStorage(), scripts, scripts.nuvio, "nuvio")
+        try {
+            val provider = """
+                const axios = require('axios');
+                const cheerio = require('cheerio-without-node-native');
+                const CryptoJS = require('crypto-js');
+                module.exports = {
+                  getStreams: async (tmdbId, mediaType, season, episode) => {
+                    const res = await axios.get('https://sample.test/page');
+                    const quality = cheerio.load(res.data)('b').text();
+                    const decrypted = CryptoJS.AES.decrypt(
+                      CryptoJS.AES.encrypt(String(tmdbId), 'secret').toString(), 'secret'
+                    ).toString(CryptoJS.enc.Utf8);
+                    return [{
+                      url: 'https://cdn.test/' + decrypted + '/' + season + '/' + episode + '.m3u8',
+                      quality: quality,
+                      headers: { Referer: 'https://sample.test' },
+                      subtitles: [{ url: 'https://sample.test/en.vtt', label: 'English', lang: 'en' }],
+                    }];
+                  },
+                };
+            """.trimIndent()
+            runtime.evaluate("__nvLoad(${jsString(provider)})", "provider.js")
+
+            val adapter = NuvioSourceAdapter(
+                recordId = "nuvio:sample",
+                providerId = "sample",
+                providerName = "Sample",
+                iconUrlValue = null,
+                runtime = runtime,
+                networkClient = OfflineNetworkClient(),
+            )
+            val result = adapter.getVideoList("nuvio://sample/tv/42/2/3")
+            assertTrue(result is Response.Success)
+            val videos = (result as Response.Success).data
+            assertEquals(1, videos.size)
+            assertEquals("https://cdn.test/42/2/3.m3u8", videos[0].url)
+            assertEquals("720p", videos[0].quality)
+            assertEquals("https://sample.test", videos[0].headers["Referer"])
+            assertEquals(listOf("English"), videos[0].subtitles.map { it.label })
         } finally {
             runtime.close()
         }

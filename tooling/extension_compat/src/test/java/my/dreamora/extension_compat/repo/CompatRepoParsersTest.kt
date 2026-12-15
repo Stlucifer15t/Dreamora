@@ -12,163 +12,67 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Index parsers are tested against live formats (2026-11): keiyoushi v2/v1,
- * Legado collections and subscription lists, LNReader, Mangayomi, CloudStream.
+ * Index parsers are tested against live formats: Legado collections and
+ * subscription lists, LNReader, Usagi jar indexes, Nuvio manifests, CloudStream.
  */
 class CompatRepoParsersTest {
 
     private val repoId = "test-repo"
 
-    // ── Mihon / keiyoushi ────────────────────────────────────────────────────
-
-    private val keiyoushiV2 = """
-{
-  "name": "Keiyoushi",
-  "badgeLabel": "KEI",
-  "signingKey": "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2",
-  "contact": { "website": "https://keiyoushi.github.io" },
-  "extensionList": {
-    "extensions": [
-      {
-        "name": "AchyManga",
-        "packageName": "eu.kanade.tachiyomi.extension.all.achymanga",
-        "resources": {
-          "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/80af09c/tachiyomi-all.achymanga-v1.6.1.apk",
-          "iconUrl": "https://cdn.jsdelivr.net/gh/keiyoushi/extensions-source@main/src/all/achymanga/res/mipmap-xhdpi/ic_launcher.png",
-          "jarUrl": "https://github.com/keiyoushi/extensions/releases/download/80af09c/tachiyomi-all.achymanga-v1.6.1.jar"
-        },
-        "extensionLib": "1.6",
-        "versionCode": "106001",
-        "versionName": "1.6.1",
-        "contentWarning": "CONTENT_WARNING_MIXED",
-        "sources": [
-          { "id": "9124545289113350724", "name": "AchyManga", "language": "es", "homeUrl": "https://achymanga.online" },
-          { "id": "2311891545723109443", "name": "AchyManga EN", "language": "en", "homeUrl": "https://achymanga.online" }
-        ]
-      },
-      {
-        "name": "AHottie",
-        "packageName": "eu.kanade.tachiyomi.extension.all.ahottie",
-        "resources": { "apkUrl": "https://github.com/keiyoushi/extensions/releases/download/b035310/tachiyomi-all.ahottie-v1.6.5.apk" },
-        "extensionLib": "1.6",
-        "versionCode": "106005",
-        "versionName": "1.6.5",
-        "contentWarning": "CONTENT_WARNING_NSFW",
-        "sources": [ { "id": "1", "name": "AHottie", "language": "all", "homeUrl": "https://ahottie.example" } ]
-      }
-    ]
-  }
-}
-    """.trimIndent()
+    // ── Usagi / Nuvio ────────────────────────────────────────────────────────
 
     @Test
-    fun `keiyoushi v2 index is sniffed as mihon repo`() {
-        assertEquals(CompatEcosystem.TACHIYOMI, CompatRepoParsers.sniff(keiyoushiV2))
-    }
-
-    @Test
-    fun `keiyoushi v2 entries carry version, urls and signing key`() {
-        val parsed = CompatRepoParsers.parseMihon(repoId, "https://x/index.json", keiyoushiV2)
-        assertEquals("Keiyoushi", parsed.repoName)
-        assertTrue(parsed.signerFingerprint.startsWith("9add655"))
-        assertEquals(2, parsed.entries.size)
-
-        val first = parsed.entries.first { it.key.endsWith("achymanga") }
-        assertEquals("AchyManga", first.name)
-        // versionCode arrives as a STRING — it must still become a number for update checks
-        assertEquals(106001L, first.versionCode)
-        assertEquals("1.6.1", first.version)
-        assertEquals("https://achymanga.online", first.baseUrl)
-        assertEquals("es", first.language)
-        assertEquals("manga", first.contentType)
-        assertEquals(CompatPayloadKind.APK, first.payloadKind)
-        assertEquals("1.6", first.extra["extensionLib"])
-        assertNotNull(first.iconUrl)
-        assertTrue(first.description.contains("AchyManga EN"))
-        assertEquals("2", first.extra["sourceCount"])
-        assertFalse("CONTENT_WARNING_MIXED is not 18+", first.nsfw)
-
-        val nsfw = parsed.entries.first { it.key.endsWith("ahottie") }
-        assertTrue(nsfw.nsfw)
-    }
-
-    private val mihonV1 = """
+    fun `usagi jar index yields jar entries`() {
+        val index = """
 [
-  {
-    "name": "Outdated App",
-    "pkg": "eu.kanade.tachiyomi.extension.all.keiyoushi",
-    "apk": "tachiyomi-all.keiyoushi-v1.4.1.apk",
-    "lang": "all",
-    "code": 1,
-    "version": "1.4.1",
-    "nsfw": 0,
-    "sources": [ { "name": "Outdated App", "lang": "all", "id": "1", "baseUrl": "https://keiyoushi.github.io" } ]
-  },
-  {
-    "name": "MangaDex",
-    "pkg": "eu.kanade.tachiyomi.extension.en.mangadex",
-    "apk": "tachiyomi-en.mangadex-v1.7.9.apk",
-    "lang": "en",
-    "code": 179,
-    "version": "1.7.9",
-    "nsfw": 0,
-    "sources": [ { "name": "MangaDex", "lang": "en", "id": "1333311212882262001", "baseUrl": "https://mangadex.org" } ]
-  },
-  {
-    "name": "AniExample",
-    "pkg": "eu.kanade.tachiyomi.animeextension.en.aniexample",
-    "apk": "animeexample.apk",
-    "lang": "en",
-    "code": 12,
-    "version": "0.12",
-    "nsfw": 1,
-    "sources": [ { "name": "AniExample", "lang": "en", "id": "7", "baseUrl": "https://ani.example" } ]
-  }
+  { "id": "mangadex", "name": "MangaDex", "version": "1.2.0", "downloadUrl": "https://github.com/o/r/releases/download/v1/mangadex.jar", "lang": "en" },
+  { "id": "notes", "name": "Not a jar", "url": "https://o/readme.txt" }
 ]
-    """.trimIndent()
-
-    @Test
-    fun `mihon v1 stub entries are dropped and apk path resolved against index dir`() {
-        val parsed = CompatRepoParsers.parseMihon(
-            repoId,
-            "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json",
-            mihonV1,
-        )
-        // "Outdated App" is a stub for old clients, not a source
-        assertEquals(2, parsed.entries.size)
-        val dex = parsed.entries.first { it.key.endsWith("mangadex") }
-        assertEquals(
-            "https://raw.githubusercontent.com/keiyoushi/extensions/repo/tachiyomi-en.mangadex-v1.7.9.apk",
-            dex.payloadUrl,
-        )
-        assertEquals(179L, dex.versionCode)
-        assertEquals("https://mangadex.org", dex.baseUrl)
-
-        val anime = parsed.entries.first { it.key.contains("aniexample") }
-        // a package from animeextension → Aniyomi, content = video
-        assertEquals(CompatEcosystem.ANIYOMI, anime.ecosystem)
-        assertEquals("video", anime.contentType)
-        assertTrue(anime.nsfw)
+        """.trimIndent()
+        assertEquals(CompatEcosystem.USAGI, CompatRepoParsers.sniff(index))
+        val parsed = CompatRepoParsers.parseUsagi(repoId, "https://host/index.json", index)
+        assertEquals(CompatEcosystem.USAGI, parsed.ecosystem)
+        val entry = parsed.entries.single()
+        assertEquals("mangadex", entry.key)
+        assertEquals("MangaDex", entry.name)
+        assertEquals("1.2.0", entry.version)
+        assertEquals("manga", entry.contentType)
+        assertEquals(CompatPayloadKind.JAR, entry.payloadKind)
+        assertTrue(entry.payloadUrl.endsWith("mangadex.jar"))
     }
 
     @Test
-    fun `repo json pointer prefers json index next to protobuf`() {
-        val pointer = """
+    fun `nuvio manifest yields provider entries`() {
+        val manifest = """
 {
-  "index_v2": "https://github.com/keiyoushi/extensions/raw/repo/index.pb",
-  "meta": {
-    "name": "Keiyoushi",
-    "website": "https://keiyoushi.github.io",
-    "signingKeyFingerprint": "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2"
-  }
+  "name": "Yoru's Repo",
+  "version": "1.0.0",
+  "scrapers": [
+    {
+      "id": "uhdmovies",
+      "name": "UHDMovies",
+      "description": "Multiple resolution",
+      "version": "1.2.0",
+      "supportedTypes": ["movie", "tv"],
+      "filename": "providers/uhdmovies.js",
+      "logo": "https://x/logo.png",
+      "contentLanguage": ["en"],
+      "formats": ["mkv", "mp4"]
+    }
+  ]
 }
         """.trimIndent()
-        assertEquals(CompatEcosystem.TACHIYOMI, CompatRepoParsers.sniff(pointer))
-        val parsed = CompatRepoParsers.parseRepoPointer(pointer)!!
-        assertEquals("index.pb is not read, the JSON variant is used", 2, parsed.indexUrls.size)
-        assertTrue(parsed.indexUrls[0].endsWith("index.json"))
-        assertEquals("Keiyoushi", parsed.repoName)
-        assertTrue(parsed.signerFingerprint.length > 40)
+        assertEquals(CompatEcosystem.NUVIO, CompatRepoParsers.sniff(manifest))
+        val parsed = CompatRepoParsers.parseNuvio(repoId, "https://raw.githubusercontent.com/o/r/main/manifest.json", manifest)
+        assertEquals("Yoru's Repo", parsed.repoName)
+        val entry = parsed.entries.single()
+        assertEquals("uhdmovies", entry.key)
+        assertEquals("UHDMovies", entry.name)
+        assertEquals("video", entry.contentType)
+        assertEquals(CompatPayloadKind.JS, entry.payloadKind)
+        assertEquals("https://raw.githubusercontent.com/o/r/main/providers/uhdmovies.js", entry.payloadUrl)
+        assertEquals("movie,tv", entry.extra["supportedTypes"])
+        assertEquals("mkv,mp4", entry.extra["formats"])
     }
 
     // ── Legado ───────────────────────────────────────────────────────────────
@@ -326,36 +230,6 @@ class CompatRepoParsersTest {
         assertEquals("manga", parsed.entries.first { it.key == "mangaline" }.contentType)
     }
 
-    // ── Mangayomi ────────────────────────────────────────────────────────────
-
-    @Test
-    fun `mangayomi novel index keeps js payload and novel content type`() {
-        val index = """
-[{"name":"kolnovel","id":756554088,"baseUrl":"https://kolnovel.com","lang":"ar","typeSource":"single","iconUrl":"https://x/icon.png","isNsfw":false,"hasCloudflare":false,"sourceCodeUrl":"https://raw.githubusercontent.com/entityJY/mangayomi-extensions/main/javascript/novel/src/ar/kolnovel.js","version":"0.0.1","isManga":false,"itemType":2,"appMinVerReq":"0.5.0","sourceCodeLanguage":1,"notes":""}]
-        """.trimIndent()
-        assertEquals(CompatEcosystem.MANGAYOMI, CompatRepoParsers.sniff(index))
-        val parsed = CompatRepoParsers.parseMangayomi(repoId, "https://host/novel_index.json", index)
-        val entry = parsed.entries.single()
-        assertEquals("756554088", entry.key)
-        assertEquals("", entry.contentType)
-        assertEquals(CompatPayloadKind.JS, entry.payloadKind)
-        assertEquals("https://kolnovel.com", entry.baseUrl)
-        assertEquals("single", entry.extra["typeSource"])
-        // hasCloudflare is false here, and the flag is only stored when true.
-        assertNull(entry.extra["cloudflare"])
-    }
-
-    @Test
-    fun `mangayomi dart source is marked as dart payload`() {
-        val index = """
-[{"name":"1st Kiss-Manga","id":638504049,"baseUrl":"https://1stkissmanga.org","lang":"en","typeSource":"madara","sourceCodeUrl":"https://host/dart/manga/multisrc/madara/madara.dart","version":"0.1.3","isManga":true,"itemType":0,"sourceCodeLanguage":0}]
-        """.trimIndent()
-        val parsed = CompatRepoParsers.parseMangayomi(repoId, "https://host/index.json", index)
-        val entry = parsed.entries.single()
-        assertEquals("manga", entry.contentType)
-        assertEquals(CompatPayloadKind.DART, entry.payloadKind)
-    }
-
     // ── CloudStream ──────────────────────────────────────────────────────────
 
     @Test
@@ -452,7 +326,7 @@ class CompatRepoParsersTest {
     fun `sniff falls back to file name when content is ambiguous`() {
         val body = """[{"name":"weird","url":"https://x/y.json","id":"q"}]"""
         assertEquals(CompatEcosystem.LNREADER, CompatRepoParsers.sniff(body, "https://host/plugins.min.json"))
-        assertEquals(CompatEcosystem.MANGAYOMI, CompatRepoParsers.sniff(body, "https://host/novel_index.json"))
+        assertNull(CompatRepoParsers.sniff(body, "https://host/novel_index.json"))
     }
 
     private fun List<CompatRepoEntry>.keySet(): Set<String> = mapTo(HashSet()) { it.key }

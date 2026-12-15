@@ -56,6 +56,17 @@ internal class MangaWebtoonPageHolder(
     /** Минимальная высота холдера до загрузки картинки. */
     private val progressContainer = FrameLayout(context)
 
+    private val progressBar = ProgressBar(context).apply {
+        isIndeterminate = true
+        max = 100
+    }
+
+    private val progressText = TextView(context).apply {
+        textSize = 12f
+        gravity = Gravity.CENTER
+        visibility = View.GONE
+    }
+
     /** Error-контейнер (создаётся при первой ошибке). */
     private var errorContainer: FrameLayout? = null
 
@@ -71,8 +82,14 @@ internal class MangaWebtoonPageHolder(
         val containerHeight =
             viewer.recycler.height.takeIf { it > 0 } ?: context.resources.displayMetrics.heightPixels
         progressContainer.addView(
-            ProgressBar(context),
+            progressBar,
             FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER),
+        )
+        progressContainer.addView(
+            progressText,
+            FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER).apply {
+                topMargin = (36 * context.resources.displayMetrics.density).toInt()
+            },
         )
         root.addView(
             progressContainer,
@@ -150,7 +167,16 @@ internal class MangaWebtoonPageHolder(
             showProgress()
         }
         loadJob = scope.launch {
-            var image = viewer.pageImageLoader.load(chapterUrl, page.url)
+            val onProgress: (Long, Long) -> Unit = { loaded, total ->
+                itemView.post {
+                    if (this@MangaWebtoonPageHolder.page === page &&
+                        chapterUrl == boundChapterUrl && isActive
+                    ) {
+                        setLoadProgress(loaded, total)
+                    }
+                }
+            }
+            var image = viewer.pageImageLoader.load(chapterUrl, page.url, onProgress)
             // Auto-retry: 2 дополнительные попытки с паузой 1с при ошибке.
             var retryAttempt = 0
             while (image == null && retryAttempt < 2) {
@@ -159,7 +185,7 @@ internal class MangaWebtoonPageHolder(
                 delay(1000)
                 if (chapterUrl != boundChapterUrl) return@launch
                 if (!isActive) return@launch
-                image = viewer.pageImageLoader.load(chapterUrl, page.url)
+                image = viewer.pageImageLoader.load(chapterUrl, page.url, onProgress)
                 retryAttempt++
             }
             if (chapterUrl != boundChapterUrl) return@launch
@@ -251,6 +277,25 @@ internal class MangaWebtoonPageHolder(
 
     private fun showProgress() {
         removeError()
+        progressBar.isIndeterminate = true
+        progressBar.progress = 0
+        progressText.text = ""
+        progressText.visibility = View.GONE
+        progressContainer.visibility = View.VISIBLE
+    }
+
+    /** Реальный байтовый прогресс страницы: круг становится детерминированным. */
+    private fun setLoadProgress(loadedBytes: Long, totalBytes: Long) {
+        if (totalBytes > 0) {
+            val percent = ((loadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
+            progressBar.isIndeterminate = false
+            progressBar.progress = percent
+            progressText.text = "$percent%"
+            progressText.visibility = View.VISIBLE
+        } else {
+            progressBar.isIndeterminate = true
+            progressText.visibility = View.GONE
+        }
         progressContainer.visibility = View.VISIBLE
     }
 

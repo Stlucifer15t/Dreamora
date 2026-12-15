@@ -39,8 +39,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,7 +69,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
@@ -226,12 +223,6 @@ internal class MangaReaderActivity : ComponentActivity() {
      * вместо «моргания» экрана + блок повторных свайпов на границе главы.
      */
     private val chapterTransitionInProgress = mutableStateOf(false)
-
-    /**
-     * Готовность страниц текущей главы (готово/всего) для плашки загрузки.
-     * null — всё готово или загрузка не идёт (плашка скрыта).
-     */
-    private val chapterReadyPages = mutableStateOf<Pair<Int, Int>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -629,33 +620,6 @@ internal class MangaReaderActivity : ComponentActivity() {
             }
         }
 
-        // Готовность страниц главы: честный счётчик из локального кэша
-        // (page_images / скачанная глава), без сети. Опрос останавливается,
-        // когда всё готово или прогресс встал (битая/недоступная страница).
-        LaunchedEffect(ready?.chapter?.url, ready?.chapterLoadId) {
-            val chapter = ready?.chapter ?: return@LaunchedEffect
-            chapterReadyPages.value = null
-            if (chapter.pages.isEmpty()) return@LaunchedEffect
-            var lastDone = -1
-            var stagnant = 0
-            while (true) {
-                val done = pageImageLoader.countReadyPages(chapter.url, chapter.pages)
-                val total = chapter.pages.size
-                chapterReadyPages.value = if (done >= total) null else done to total
-                if (done >= total) break
-                if (done == lastDone) stagnant++ else {
-                    stagnant = 0
-                    lastDone = done
-                }
-                // ~8 с без прогресса — плашку убираем, чтобы она не висела вечно.
-                if (stagnant >= 24) {
-                    chapterReadyPages.value = null
-                    break
-                }
-                delay(350)
-            }
-        }
-
         val isDark = LocalIsDark.current
         LaunchedEffect(settings, isDark) {
             applySettings(isDark = isDark)
@@ -761,46 +725,6 @@ internal class MangaReaderActivity : ComponentActivity() {
                         .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
-            }
-
-            // Плашка готовности главы: сколько страниц уже локально (кэш или
-            // скачанная глава). Видна, пока глава догружается и тулбар скрыт —
-            // при открытом тулбаре прогресс дублировал бы навигатор.
-            val readyPages = chapterReadyPages.value
-            if (readyPages != null && !toolbarVisible.value &&
-                !showSettingsSheet.value && !showChapterList.value
-            ) {
-                val (done, total) = readyPages
-                val fraction = if (total > 0) done.toFloat() / total else 0f
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.90f))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = stringResource(
-                            R.string.manga_reader_chapter_loading_progress,
-                            done,
-                            total,
-                            (fraction * 100).toInt(),
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = { fraction },
-                        modifier = Modifier
-                            .width(140.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                    )
-                }
             }
 
             // Верх: тулбар (назад + названия) и под ним раскрывающаяся панель

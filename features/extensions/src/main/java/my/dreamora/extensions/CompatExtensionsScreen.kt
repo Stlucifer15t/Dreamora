@@ -255,7 +255,7 @@ private fun AddRepoBlock(
             onValueChange = { viewModel.onEvent(CompatExtensionsEvent.OnAddRepoUrlChange(it)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("https://github.com/keiyoushi/extensions", fontSize = 12.sp) },
+            placeholder = { Text("https://github.com/tapframe/nuvio-providers", fontSize = 12.sp) },
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline,
@@ -471,7 +471,7 @@ private fun CatalogToolbar(
                 onClick = { viewModel.onEvent(CompatExtensionsEvent.OnFilterEcosystem(null)) },
                 label = { Text(stringResource(StringsR.string.compat_filter_all), fontSize = 11.sp) },
             )
-            CompatEcosystem.entries.forEach { ecosystem ->
+            CompatEcosystem.entries.filter { it.supported }.forEach { ecosystem ->
                 FilterChip(
                     selected = state.filterEcosystem == ecosystem,
                     onClick = {

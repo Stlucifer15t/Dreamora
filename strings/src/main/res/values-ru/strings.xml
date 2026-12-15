@@ -1247,7 +1247,6 @@
     <string name="manga_reader_prev_chapter">Предыдущая глава</string>
     <string name="manga_reader_next_chapter">Следующая глава</string>
     <string name="manga_reader_chapter_loading">Загрузка главы…</string>
-    <string name="manga_reader_chapter_loading_progress">Загрузка %1$d/%2$d · %3$d%%</string>
     <string name="manga_reader_page_of">%1$d / %2$d</string>
     <string name="manga_reader_page_of_percent">%1$d / %2$d · %3$d%%</string>
     <string name="manga_reader_reading_direction">Направление чтения</string>
@@ -1447,7 +1446,7 @@
     <string name="compat_uninstall">Удалить</string>
     <string name="compat_empty_title">Репозиториев пока нет</string>
     <string name="compat_empty_message">Вставьте URL репозитория или выберите файл bookSource.json для Legado — формат определяется по содержимому.</string>
-    <string name="compat_summary_empty">Legado JSON, Mihon/keiyoushi, LNReader, Mangayomi — добавьте URL репозитория</string>
+    <string name="compat_summary_empty">Legado, LNReader, плагины манги Usagi, провайдеры Nuvio — добавьте URL репозитория</string>
     <string name="compat_summary_counts">репозитории: %1$d · установлено источников: %2$d</string>
     <string name="compat_subtitle">Вставьте URL репозитория — формат определяется по содержимому.</string>
     <string name="for_you_highest_rated">Лучшее по рейтингу</string>

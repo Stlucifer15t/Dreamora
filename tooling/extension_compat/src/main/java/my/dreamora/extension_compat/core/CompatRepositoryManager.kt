@@ -270,8 +270,8 @@ class CompatRepositoryManager @Inject constructor(
         if (resolved == null) {
             val message = "No supported index found at ${repo.url}. " +
                 "Tried: ${RepoUrlResolver.MAX_PROBES} standard file names. " +
-                "For Mihon-style repos use the repo that holds index.json " +
-                "(e.g. https://github.com/keiyoushi/extensions for keiyoushi/extensions-source)."
+                "Supported: Usagi plugin jar releases, LNReader plugins.min.json, " +
+                "Nuvio manifest.json, and Legado bookSource.json."
             diagnostics.setReportLine(
                 repo.ecosystem ?: CompatEcosystem.LEGADO,
                 "repository ${repo.url}: ${message.take(160)}",
@@ -340,11 +340,85 @@ class CompatRepositoryManager @Inject constructor(
 
     /** The URL names a concrete file: download it and trust its content. */
     private suspend fun resolveFile(url: String, repo: CompatRepository): ResolvedIndex? {
+        // A dexed Usagi plugin jar is binary — never fetch it as text.
+        if (url.substringBefore('?').substringBefore('#').endsWith(".jar", ignoreCase = true)) {
+            val entry = jarEntryFromUrl(repo.id, url)
+            val parsed = CompatRepoParsers.ParsedIndex(
+                ecosystem = CompatEcosystem.USAGI,
+                repoName = entry.name,
+                entries = listOf(entry),
+            )
+            return ResolvedIndex(url, refOf(url), parsed, treeMode = false)
+        }
         val text = fetchText(url) ?: return null
-        val parsed = parseWithPointer(repo.id, url, text) ?: return null
+        val parsed = CompatRepoParsers.parse(repo.id, url, text) ?: return null
         if (parsed.entries.isEmpty() && parsed.nestedIndexUrls.isEmpty()) return null
         storage.writeIndex(repo.id, "index", text)
         return ResolvedIndex(url, refOf(url), parsed, treeMode = false)
+    }
+
+    /** One installable Usagi jar row for a direct plugin-jar URL. */
+    private fun jarEntryFromUrl(repoId: String, url: String): CompatRepoEntry {
+        val fileName = url.substringBefore('?').substringBefore('#').substringAfterLast('/')
+        val base = fileName.removeSuffix(".jar")
+        // GitHub release download URLs carry the tag: …/releases/download/<tag>/<file>.jar
+        val tag = if (url.contains("/releases/download/")) {
+            url.substringAfter("/releases/download/").substringBefore('/')
+        } else {
+            ""
+        }
+        return CompatRepoEntry(
+            key = base.ifBlank { "plugin" },
+            repoId = repoId,
+            name = base.ifBlank { "plugin" },
+            ecosystem = CompatEcosystem.USAGI,
+            version = tag,
+            payloadUrl = url,
+            contentType = "manga",
+            payloadKind = CompatPayloadKind.JAR,
+        )
+    }
+
+    /**
+     * Usagi plugins ship as GitHub release assets (`plugin.jar`, `vn.jar`, …):
+     * the latest release's jar assets are this repository's catalog.
+     */
+    private suspend fun fetchUsagiReleaseEntries(
+        repoId: String,
+        owner: String,
+        repo: String,
+    ): CompatRepoParsers.ParsedIndex? {
+        val apiUrl = "https://api.github.com/repos/$owner/$repo/releases/latest"
+        val text = fetchText(apiUrl) ?: return null
+        val root = runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull() ?: return null
+        val tag = (root["tag_name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val assets = root["assets"] as? JsonArray ?: return null
+        val entries = assets.mapNotNull { el ->
+            val asset = el as? JsonObject ?: return@mapNotNull null
+            val downloadUrl = (asset["browser_download_url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            if (!downloadUrl.substringBefore('?').endsWith(".jar", ignoreCase = true)) {
+                return@mapNotNull null
+            }
+            val fileName = downloadUrl.substringAfterLast('/')
+            val base = fileName.removeSuffix(".jar")
+            CompatRepoEntry(
+                key = base.ifBlank { "plugin" },
+                repoId = repoId,
+                name = base.ifBlank { "plugin" },
+                ecosystem = CompatEcosystem.USAGI,
+                version = tag,
+                payloadUrl = downloadUrl,
+                contentType = "manga",
+                payloadKind = CompatPayloadKind.JAR,
+                size = (asset["size"] as? JsonPrimitive)?.longOrNull ?: 0L,
+            )
+        }.distinctBy { it.key }
+        if (entries.isEmpty()) return null
+        return CompatRepoParsers.ParsedIndex(
+            ecosystem = CompatEcosystem.USAGI,
+            repoName = "$owner/$repo",
+            entries = entries,
+        )
     }
 
     /** Branch taken from a raw URL (`…/{owner}/{repo}/{ref}/…`); empty for other hosts. */
@@ -354,33 +428,6 @@ class CompatRepositoryManager @Inject constructor(
         } else {
             ""
         }
-
-    /**
-     * Second-generation Mihon repositories put a `repo.json` in the root with an
-     * `index_v2` pointer at `.pb` (protobuf). The JSON variant of the same file
-     * sits next to it — we switch to that instead of parsing protobuf.
-     */
-    private suspend fun parseWithPointer(repoId: String, indexUrl: String, text: String): CompatRepoParsers.ParsedIndex? {
-        val pointer = CompatRepoParsers.parseRepoPointer(text)
-        if (pointer == null) return CompatRepoParsers.parse(repoId, indexUrl, text)
-        for (candidate in pointer.indexUrls) {
-            val url = CompatRepoParsers.absolutize(indexUrl, candidate)
-            if (url.isBlank() || url == indexUrl) continue
-            val inner = fetchText(url) ?: continue
-            val parsed = CompatRepoParsers.parse(repoId, url, inner)
-            if (parsed != null && parsed.entries.isNotEmpty()) {
-                return parsed.copy(
-                    repoName = parsed.repoName.ifBlank { pointer.repoName },
-                    signerFingerprint = parsed.signerFingerprint.ifBlank { pointer.signerFingerprint },
-                )
-            }
-        }
-        val parsed = CompatRepoParsers.parse(repoId, indexUrl, text) ?: return null
-        return parsed.copy(
-            repoName = parsed.repoName.ifBlank { pointer.repoName },
-            signerFingerprint = parsed.signerFingerprint.ifBlank { pointer.signerFingerprint },
-        )
-    }
 
     /**
      * Git repository: ask for the tree, look for an index, otherwise TREE scan.
@@ -421,13 +468,25 @@ class CompatRepositoryManager @Inject constructor(
         repo: CompatRepository,
     ): ResolvedIndex? {
         if (host == RepoUrlResolver.GitHost.GITHUB) {
+            // Usagi plugin repositories publish dexed jars as release assets and
+            // have no index file — check the latest release before the tree.
+            if (dir.isBlank()) {
+                fetchUsagiReleaseEntries(repo.id, owner, name)?.let { parsed ->
+                    return ResolvedIndex(
+                        indexUrl = "https://github.com/$owner/$name/releases/latest",
+                        ref = parsed.entries.firstOrNull()?.version.orEmpty(),
+                        parsed = parsed,
+                        treeMode = false,
+                    )
+                }
+            }
             val tree = fetchTree(owner, name, ref, recursive = true)
                 .let { if (it == null || it.truncated || it.files.isEmpty()) fetchTree(owner, name, ref, recursive = false) else it }
             // Files that look like an index first, in INDEX_FILE_NAMES priority order
             for (path in indexCandidates(tree, dir)) {
                 val url = host.rawUrl(owner, name, ref, path)
                 val text = fetchText(url) ?: continue
-                val parsed = parseWithPointer(repo.id, url, text) ?: continue
+                val parsed = CompatRepoParsers.parse(repo.id, url, text) ?: continue
                 if (parsed.entries.isEmpty() && parsed.nestedIndexUrls.isEmpty()) continue
                 storage.writeIndex(repo.id, "index", text)
                 return ResolvedIndex(url, ref, parsed, treeMode = false)
@@ -463,7 +522,7 @@ class CompatRepositoryManager @Inject constructor(
         for (fileName in CompatRepoParsers.INDEX_FILE_NAMES.take(RepoUrlResolver.MAX_PROBES)) {
             val url = "$base/$fileName"
             val text = fetchText(url) ?: continue
-            val parsed = parseWithPointer(repo.id, url, text) ?: continue
+            val parsed = CompatRepoParsers.parse(repo.id, url, text) ?: continue
             if (parsed.entries.isEmpty() && parsed.nestedIndexUrls.isEmpty()) continue
             storage.writeIndex(repo.id, "index", text)
             return ResolvedIndex(url, refOrDefault, parsed, treeMode = false)
@@ -493,7 +552,7 @@ class CompatRepositoryManager @Inject constructor(
     private suspend fun resolveProbe(urls: List<String>, repo: CompatRepository): ResolvedIndex? {
         for (url in urls) {
             val text = fetchText(url) ?: continue
-            val parsed = parseWithPointer(repo.id, url, text) ?: continue
+            val parsed = CompatRepoParsers.parse(repo.id, url, text) ?: continue
             if (parsed.entries.isEmpty() && parsed.nestedIndexUrls.isEmpty()) continue
             storage.writeIndex(repo.id, "index", text)
             return ResolvedIndex(url, refOf(url), parsed, treeMode = false)

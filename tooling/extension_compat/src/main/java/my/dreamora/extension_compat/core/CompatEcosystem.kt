@@ -13,6 +13,8 @@ enum class CompatEcosystem(
     /** File extensions typical for this ecosystem. */
     val fileExtensions: List<String>,
 ) {
+    // Removed formats. The entries stay so registry files written by older
+    // builds still decode; they have no loader and are hidden from the UI.
     TACHIYOMI(
         id = "tachiyomi",
         displayName = "Mihon/Tachiyomi",
@@ -38,12 +40,26 @@ enum class CompatEcosystem(
         displayName = "Mangayomi",
         fileExtensions = listOf("js"),
     ),
+    USAGI(
+        id = "usagi",
+        displayName = "Usagi/Kotatsu (Tsuki)",
+        fileExtensions = listOf("jar"),
+    ),
+    NUVIO(
+        id = "nuvio",
+        displayName = "Nuvio",
+        fileExtensions = listOf("js"),
+    ),
     CLOUDSTREAM(
         id = "cloudstream",
         displayName = "CloudStream",
         fileExtensions = listOf("cs3"),
     ),
     ;
+
+    /** Formats removed in 1.6.37: decoded from old registries, never offered. */
+    val supported: Boolean
+        get() = this != TACHIYOMI && this != ANIYOMI && this != MANGAYOMI
 
     companion object {
         fun fromId(id: String): CompatEcosystem? = entries.find { it.id == id }

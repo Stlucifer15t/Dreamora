@@ -543,10 +543,13 @@
 
   var libs = g.__libs;
   g.__hostRegister('cheerio', libs.cheerio);
+  g.__hostRegister('cheerio-without-node-native', libs.cheerio);
   g.__hostRegister('htmlparser2', libs.htmlparser2);
   g.__hostRegister('domhandler', libs.domhandler);
   g.__hostRegister('dayjs', libs.dayjs);
   // LNReader's @libs/aes: the plugins use gcm(key, iv).decrypt(bytes).
   g.__hostRegister('@libs/aes', libs.aes);
+  // Nuvio providers require('crypto-js').
+  g.__hostRegister('crypto-js', libs.cryptoJs);
   g.__decodeBase64 = function (base64, charset) { return g.__native_decode(base64, charset); };
 })(globalThis);

@@ -72,10 +72,10 @@ jobs:
           echo "$OUT" | head -20
           WANT=$(openssl pkcs12 -in keystore/dreamora-release.p12 -passin pass: -nokeys \
             | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')
-          GOT=$(echo "$OUT" | sed -n 's/^V3.0 (APK Signature Scheme v3) Signer #1 certificate SHA-256 digest: //p')
+          GOT=$(echo "$OUT" | sed -n 's/^.*Signer #1 certificate SHA-256 digest: //p')
           echo "bundled key: $WANT"
           echo "apk signer : $GOT"
-          if [ -n "$GOT" ] && [ "$GOT" != "$WANT" ]; then
+          if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
             echo "::error file=keystore/dreamora-release.p12::release APK is signed with a different certificate than the bundled key"
             exit 1
           fi
@@ -106,3 +106,22 @@ jobs:
           name: Dreamora-release-${{ github.sha }}
           path: ${{ env.APK }}
           if-no-files-found: warn
+
+      # Floating `nightly` prerelease, refreshed on every successful build, so a
+      # testable signed APK is always one stable URL away:
+      # releases/tag/nightly. Re-created (tag included) so it always points at
+      # the newest commit.
+      - name: Publish nightly release
+        if: steps.assemble.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view nightly --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release delete nightly --repo "${{ github.repository }}" --yes --cleanup-tag
+          fi
+          gh release create nightly "$APK" \
+            --repo "${{ github.repository }}" \
+            --prerelease \
+            --title "Nightly ${GITHUB_SHA::7}" \
+            --notes "Automated nightly build of ${GITHUB_SHA}.
+          Signed with the repository release key. Commit: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"

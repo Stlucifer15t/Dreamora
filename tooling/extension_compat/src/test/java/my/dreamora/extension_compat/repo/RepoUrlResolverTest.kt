@@ -23,14 +23,11 @@ class RepoUrlResolverTest {
     }
 
     @Test
-    fun `source-only keiyoushi repo is rewritten to the repo that holds the index`() {
+    fun `removed keiyoushi rewrite no longer applies`() {
+        // Mihon/keiyoushi APK repos are a removed format; the URL is left alone
+        // and refresh will simply find no supported index there.
         val rewritten = RepoUrlResolver.rewriteKnown("https://github.com/keiyoushi/extensions-source")
-        assertEquals("https://github.com/keiyoushi/extensions", rewritten)
-        // a link to a source subdirectory is not rewritten blindly
-        val nested = RepoUrlResolver.rewriteKnown(
-            "https://github.com/keiyoushi/extensions-source/tree/main/src/en"
-        )
-        assertEquals("https://github.com/keiyoushi/extensions-source/tree/main/src/en", nested)
+        assertEquals("https://github.com/keiyoushi/extensions-source", rewritten)
     }
 
     @Test
@@ -165,11 +162,12 @@ class RepoUrlResolverTest {
             "index.json",
             RepoUrlResolver.findIndexName(listOf("index.min.json", "index.json", "x.txt")),
         )
-        // Mangayomi: the novel index is a candidate too
+        // Nuvio: the provider manifest is the preferred index now
         assertEquals(
-            "novel_index.json",
-            RepoUrlResolver.findIndexName(listOf("novel_index.json", "random.json")),
+            "manifest.json",
+            RepoUrlResolver.findIndexName(listOf("index.json", "manifest.json")),
         )
+        assertEquals(null, RepoUrlResolver.findIndexName(listOf("novel_index.json", "random.json")))
         assertEquals(null, RepoUrlResolver.findIndexName(listOf("README.md", "build.gradle")))
     }
 
@@ -191,11 +189,11 @@ class RepoUrlResolverTest {
         val files = listOf(
             "src/a.json" to 1_000L,
             "src/b.js" to 2_000L,
-            "src/c.dart" to 3_000L,
+            "src/plugin.jar" to 3_000L,
             "src/D.kt" to 4_000L,
             "notes.md" to 10L,
         )
         val kept = RepoUrlResolver.treeFiles(files).map { it.path }
-        assertEquals(listOf("src/a.json", "src/b.js", "src/c.dart"), kept)
+        assertEquals(listOf("src/a.json", "src/b.js", "src/plugin.jar"), kept)
     }
 }

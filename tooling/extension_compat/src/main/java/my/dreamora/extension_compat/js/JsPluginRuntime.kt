@@ -23,12 +23,12 @@ import java.nio.charset.Charset
 import java.util.Base64
 
 /**
- * One QuickJS runtime hosting one JS plugin (an LNReader or Mangayomi source).
+ * One QuickJS runtime hosting one JS plugin (an LNReader or Nuvio source).
  *
  * [create] installs the natives the host scripts call (`__native_*`), then runs the
  * bundled libraries, the common globals and the ecosystem host. After that the plugin
  * code is loaded with [evaluate] and its methods are reached through the host's
- * dispatcher functions (`__lnDispatch`, `__mgDispatch`).
+ * dispatcher functions (`__lnDispatch`, `__nvDispatch`).
  *
  * QuickJS is single-threaded, so every call goes through one mutex. A call that runs
  * longer than [CALL_TIMEOUT_MS] fails with a timeout.
@@ -95,7 +95,7 @@ class JsPluginRuntime private constructor(
 
         /**
          * Creates a runtime for the ecosystem described by [hostScript] (the plugin contract,
-         * `scripts.lnReader` or `scripts.mangayomi`). [hostName] only labels log lines.
+         * `scripts.lnReader` or `scripts.nuvio`). [hostName] only labels log lines.
          */
         suspend fun create(
             http: JsHttp,

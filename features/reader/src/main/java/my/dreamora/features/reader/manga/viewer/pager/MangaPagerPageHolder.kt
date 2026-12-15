@@ -30,6 +30,7 @@ internal class MangaPagerPageHolder private constructor(
     root: FrameLayout,
     val imageView: MangaPageImageView,
     private val progressBar: ProgressBar,
+    private val progressText: TextView,
     private val errorView: TextView,
     private val viewer: MangaPagerViewer,
 ) : RecyclerView.ViewHolder(root) {
@@ -54,11 +55,25 @@ internal class MangaPagerPageHolder private constructor(
                 null,
                 android.R.attr.progressBarStyleLarge,
             ).apply {
+                isIndeterminate = true
+                max = 100
                 layoutParams = FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.CENTER,
                 )
+            }
+            val progressText = TextView(context).apply {
+                textSize = 12f
+                gravity = Gravity.CENTER
+                visibility = View.GONE
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER,
+                ).apply {
+                    topMargin = (36 * context.resources.displayMetrics.density).toInt()
+                }
             }
             val errorView = TextView(context).apply {
                 text = "!"
@@ -74,8 +89,9 @@ internal class MangaPagerPageHolder private constructor(
             }
             root.addView(imageView)
             root.addView(progressBar)
+            root.addView(progressText)
             root.addView(errorView)
-            return MangaPagerPageHolder(root, imageView, progressBar, errorView, viewer)
+            return MangaPagerPageHolder(root, imageView, progressBar, progressText, errorView, viewer)
         }
     }
 
@@ -115,7 +131,14 @@ internal class MangaPagerPageHolder private constructor(
         }
         if (chapterUrl == null) return // главы нет
         loadJob = loadScope.launch {
-            var image = viewer.pageImageLoader.load(chapterUrl, page.url)
+            val onProgress: (Long, Long) -> Unit = { loaded, total ->
+                itemView.post {
+                    if (this@MangaPagerPageHolder.page === page && isActive) {
+                        setLoadProgress(loaded, total)
+                    }
+                }
+            }
+            var image = viewer.pageImageLoader.load(chapterUrl, page.url, onProgress)
             // Auto-retry: 2 дополнительные попытки с паузой 1с при ошибке.
             var retryAttempt = 0
             while (image == null && retryAttempt < 2) {
@@ -124,7 +147,7 @@ internal class MangaPagerPageHolder private constructor(
                 delay(1000)
                 if (this@MangaPagerPageHolder.page !== page) return@launch
                 if (!isActive) return@launch
-                image = viewer.pageImageLoader.load(chapterUrl, page.url)
+                image = viewer.pageImageLoader.load(chapterUrl, page.url, onProgress)
                 retryAttempt++
             }
             if (this@MangaPagerPageHolder.page !== page) return@launch
@@ -166,17 +189,39 @@ internal class MangaPagerPageHolder private constructor(
         // Старый битмап убираем до показа спиннера: при rebind под другую
         // главу картинка предыдущей страницы не должна быть видна.
         imageView.recycle()
+        progressBar.isIndeterminate = true
+        progressBar.progress = 0
+        progressText.text = ""
+        progressText.visibility = View.GONE
+        progressBar.visibility = View.VISIBLE
+        errorView.visibility = View.GONE
+    }
+
+    /** Реальный байтовый прогресс страницы: круг становится детерминированным. */
+    private fun setLoadProgress(loadedBytes: Long, totalBytes: Long) {
+        if (totalBytes > 0) {
+            val percent = ((loadedBytes * 100) / totalBytes).toInt().coerceIn(0, 100)
+            progressBar.isIndeterminate = false
+            progressBar.progress = percent
+            progressText.text = "$percent%"
+            progressText.visibility = View.VISIBLE
+        } else {
+            progressBar.isIndeterminate = true
+            progressText.visibility = View.GONE
+        }
         progressBar.visibility = View.VISIBLE
         errorView.visibility = View.GONE
     }
 
     private fun showImage() {
         progressBar.visibility = View.GONE
+        progressText.visibility = View.GONE
         errorView.visibility = View.GONE
     }
 
     private fun showError() {
         progressBar.visibility = View.GONE
+        progressText.visibility = View.GONE
         errorView.visibility = View.VISIBLE
     }
 }
