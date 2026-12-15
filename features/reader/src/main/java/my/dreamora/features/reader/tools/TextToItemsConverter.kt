@@ -12,6 +12,49 @@ import timber.log.Timber
 private val IMG_TAG_REGEX = Regex("<img\\b", RegexOption.IGNORE_CASE)
 private val COLLAPSE_SPACES = Regex("[ ]+")
 private val PARAGRAPH_BREAK = Regex("\\n\\s*\\n")
+private val BR_TAG = Regex("<br\\s*/?>", RegexOption.IGNORE_CASE)
+private val BLOCK_END_TAG = Regex("</(?:p|div|h[1-6]|li|blockquote|section|article)\\s*>", RegexOption.IGNORE_CASE)
+private val HTML_ENTITY = Regex("&(#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[a-zA-Z][a-zA-Z0-9]{1,31});")
+
+/**
+ * The named entities that appear in real chapter text. Numeric entities
+ * (`&#39;`, `&#x27;`) cover the rest; an unknown name is left untouched rather
+ * than guessed.
+ */
+private val NAMED_ENTITIES = mapOf(
+    "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'",
+    "nbsp" to " ", "ensp" to " ", "emsp" to " ", "thinsp" to " ",
+    "mdash" to "—", "ndash" to "–", "hellip" to "…", "middot" to "·", "bull" to "•",
+    "lsquo" to "‘", "rsquo" to "’", "ldquo" to "“", "rdquo" to "”",
+    "laquo" to "«", "raquo" to "»", "copy" to "©", "reg" to "®", "trade" to "™",
+    "deg" to "°", "times" to "×", "divide" to "÷", "euro" to "€", "pound" to "£",
+)
+
+/**
+ * Decodes HTML entities in already tag-stripped text. Chapter HTML from
+ * extensions often carries `&#39;` / `&quot;`; without this the reader shows
+ * the entity text literally.
+ */
+internal fun decodeHtmlEntities(text: String): String {
+    if (!text.contains('&')) return text
+    return HTML_ENTITY.replace(text) { match ->
+        val body = match.groupValues[1]
+        when {
+            body.startsWith("#x") || body.startsWith("#X") ->
+                codePointToString(body.substring(2).toIntOrNull(16)) ?: match.value
+            body.startsWith("#") ->
+                codePointToString(body.substring(1).toIntOrNull()) ?: match.value
+            else -> NAMED_ENTITIES[body] ?: match.value
+        }
+    }
+}
+
+private fun codePointToString(codePoint: Int?): String? {
+    if (codePoint == null || codePoint <= 0) return null
+    if (codePoint > 0x10FFFF) return null
+    if (codePoint in 0xD800..0xDFFF) return null
+    return StringBuilder(2).appendCodePoint(codePoint).toString()
+}
 
 internal suspend fun textToItemsConverter(
     chapterUrl: String,
@@ -132,11 +175,18 @@ private fun buildBodyItems(
     sentenceSplittingEnabled: Boolean = false
 ): List<ReaderItem.Body> {
     val cleanText = text
+        // Block boundaries become line breaks BEFORE tags are stripped: HTML
+        // chapters from extensions would otherwise collapse into one paragraph.
+        .replace(BR_TAG, "\n\n")
+        .replace(BLOCK_END_TAG, "\n\n")
         .replace(STRIP_HTML_TAGS, "")
         .replace("<", "⟨")
         .replace(">", "⟩")
         .replace("\r\n", "\n")
         .replace("\u00A0", " ")
+        // Entities after tag stripping: decoded "<" stays a literal character,
+        // it must not be turned into ⟨ like a leftover tag bracket.
+        .let(::decodeHtmlEntities)
         .replace(COLLAPSE_SPACES, " ")
 
     val processedText = applyUserRegexRules(cleanText, userRegexRules)

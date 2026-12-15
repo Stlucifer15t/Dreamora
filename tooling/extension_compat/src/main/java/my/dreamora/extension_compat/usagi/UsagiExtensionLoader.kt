@@ -105,7 +105,7 @@ class UsagiExtensionLoader @Inject constructor(
     ): List<SourceInterface> {
         val dir = File(context.codeCacheDir, "usagi/$sha").apply { mkdirs() }
         val jar = File(dir, "plugin.jar")
-        if (!jar.exists()) {
+        if (!jar.exists() || jar.length() != payload.size.toLong()) {
             val tmp = File(dir, "plugin.jar.tmp")
             tmp.writeBytes(payload)
             if (!tmp.renameTo(jar)) {
@@ -113,6 +113,12 @@ class UsagiExtensionLoader @Inject constructor(
                 tmp.delete()
             }
         }
+        // DexClassLoader refuses a WRITABLE dex file (Android 14+: "Writable dex
+        // file ... is not allowed"). Usagi marks its plugin jars read-only for the
+        // same reason; the app owns this copy and only ever reads it.
+        jar.setReadable(true, false)
+        jar.setWritable(false, false)
+        jar.setExecutable(false, false)
         val optimizedDir = File(context.codeCacheDir, "usagi-opt/$sha").apply { mkdirs() }
         val classLoader = UsagiPluginClassLoader(
             dexPath = jar.absolutePath,
