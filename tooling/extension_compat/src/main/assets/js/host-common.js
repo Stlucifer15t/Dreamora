@@ -160,9 +160,9 @@
   // throws without one.
   var dreamoraCrypto = {
     getRandomValues: function (array) {
-      var decoded = base64ToBytes(g.__native_random_bytes(array.byteLength));
-      new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
-        .set(decoded.subarray(0, array.byteLength));
+      var parts = String(g.__native_random_bytes(array.byteLength)).split(',');
+      var view = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+      for (var i = 0; i < view.length; i++) view[i] = parseInt(parts[i] || '0', 10);
       return array;
     },
   };

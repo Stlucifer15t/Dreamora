@@ -107,6 +107,18 @@ class JsPluginRuntime private constructor(
             val quickJs = QuickJs.create(Dispatchers.IO)
             try {
                 installNatives(quickJs, http, storage)
+                // CryptoJS (in js-libs) captures the native crypto object when the
+                // bundle loads, so the getRandomValues global must exist BEFORE
+                // js-libs runs — host-common alone would be too late.
+                quickJs.evaluate<Any?>(
+                    "if (typeof globalThis.crypto === 'undefined' || typeof globalThis.crypto.getRandomValues !== 'function') {" +
+                        "globalThis.crypto = { getRandomValues: function (arr) {" +
+                        "var parts = String(__native_random_bytes(arr.byteLength)).split(',');" +
+                        "var view = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);" +
+                        "for (var i = 0; i < view.length; i++) view[i] = parseInt(parts[i] || '0', 10);" +
+                        "return arr; } };\n}",
+                    "crypto-prelude.js",
+                )
                 quickJs.evaluate<Any?>(scripts.libs, "js-libs.js")
                 quickJs.evaluate<Any?>(scripts.common, "host-common.js")
                 quickJs.evaluate<Any?>(hostScript, "$hostName-host.js")
@@ -140,7 +152,7 @@ class JsPluginRuntime private constructor(
                 val size = (args[0] as Number).toInt().coerceIn(0, 65_536)
                 val bytes = ByteArray(size)
                 java.security.SecureRandom().nextBytes(bytes)
-                Base64.getEncoder().encodeToString(bytes)
+                bytes.joinToString(",") { (it.toInt() and 0xFF).toString() }
             }
             quickJs.asyncFunction("__native_sleep") { args ->
                 delay((args[0] as Number).toLong().coerceIn(0L, 60_000L))
