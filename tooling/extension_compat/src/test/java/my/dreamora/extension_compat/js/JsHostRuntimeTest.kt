@@ -359,7 +359,7 @@ class JsHostRuntimeTest {
                 networkClient = OfflineNetworkClient(),
             )
             val result = adapter.getVideoList("nuvio://sample/tv/42/2/3")
-            assertTrue(result is Response.Success)
+            assertTrue("expected Success but was: $result", result is Response.Success)
             val videos = (result as Response.Success).data
             assertEquals(1, videos.size)
             assertEquals("https://cdn.test/42/2/3.m3u8", videos[0].url)
