@@ -137,7 +137,7 @@ jobs:
           echo "$OUT" | head -20
           WANT=$(openssl pkcs12 -in keystore/dreamora-release.p12 -passin pass: -nokeys \
             | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')
-          GOT=$(echo "$OUT" | sed -n 's/^.*Signer #1 certificate SHA-256 digest: //p')
+          GOT=$(echo "$OUT" | sed -n 's/^.*certificate SHA-256 digest: //p' | head -n1 | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
           echo "bundled key: $WANT"
           echo "apk signer : $GOT"
           if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
