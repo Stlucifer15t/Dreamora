@@ -12,7 +12,6 @@ import my.dreamora.network.ImageRequestHeaders
 import my.dreamora.network.NetworkClient
 import okhttp3.CookieJar
 import okhttp3.Request
-import okhttp3.Response
 import my.dreamora.scraper.ActiveFilters
 import my.dreamora.scraper.LuaFilter
 import org.jsoup.Jsoup
@@ -52,16 +51,16 @@ class JsHostRuntimeTest {
     private class OfflineNetworkClient : NetworkClient {
         override val cookieJar: CookieJar = CookieJar.NO_COOKIES
 
-        override suspend fun call(request: Request.Builder, followRedirects: Boolean): Response =
+        override suspend fun call(request: Request.Builder, followRedirects: Boolean): okhttp3.Response =
             throw UnsupportedOperationException("offline test")
 
-        override suspend fun get(url: String): Response =
+        override suspend fun get(url: String): okhttp3.Response =
             throw UnsupportedOperationException("offline test")
 
-        override suspend fun getWithHeaders(url: String, headers: Map<String, String>): Response =
+        override suspend fun getWithHeaders(url: String, headers: Map<String, String>): okhttp3.Response =
             throw UnsupportedOperationException("offline test")
 
-        override suspend fun get(url: android.net.Uri.Builder): Response =
+        override suspend fun get(url: android.net.Uri.Builder): okhttp3.Response =
             throw UnsupportedOperationException("offline test")
     }
 
