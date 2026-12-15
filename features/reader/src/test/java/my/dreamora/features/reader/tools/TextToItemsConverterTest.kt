@@ -113,4 +113,33 @@ class TextToItemsConverterTest {
             bodies.map { it.text }
         )
     }
+
+    @Test
+    fun htmlEntitiesFromExtensionHtml_areDecoded() = runTest {
+        // What an LNReader plugin returns: HTML with numeric entities.
+        val text = "<p>Blackie&#39;s hand &quot;quoted&quot; &amp; more&nbsp;text</p>"
+        val bodies = convertToBodies(text)
+        assertEquals(listOf("Blackie's hand \"quoted\" & more text"), bodies.map { it.text })
+    }
+
+    @Test
+    fun hexEntitiesAndSurrogatePairs_decode() = runTest {
+        assertEquals("it’s 😀", decodeHtmlEntities("it&#x2019;s &#x1F600;"))
+        assertEquals("a < b", decodeHtmlEntities("a &lt; b"))
+    }
+
+    @Test
+    fun htmlBlockTagsBecomeParagraphs() = runTest {
+        val text = "<p>First paragraph.</p><p>Second<br>line.</p>"
+        val bodies = convertToBodies(text)
+        assertEquals(listOf("First paragraph.", "Second", "line."), bodies.map { it.text })
+    }
+
+    @Test
+    fun unknownOrMalformedEntities_stayUntouched() = runTest {
+        assertEquals("&unknownthing; &; &#xZZ; plain", decodeHtmlEntities("&unknownthing; &; &#xZZ; plain"))
+        // A decoded literal "<" is not rewritten into a placeholder bracket.
+        val bodies = convertToBodies("a &lt;tag&gt; b")
+        assertEquals(listOf("a <tag> b"), bodies.map { it.text })
+    }
 }
