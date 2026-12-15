@@ -110,7 +110,7 @@ fun DreamoraFeedsScreen(
                 )
                 Text(
                     text = stringResource(R.string.feeds_subtitle),
-                    style = DreamoraType.bookMeta,
+                    style = MaterialTheme.typography.bodySmall,
                     color = palette.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -194,7 +194,7 @@ fun DreamoraFeedsScreen(
                 top = DreamoraSpacing.xs,
                 bottom = DreamoraSpacing.lg,
             ),
-            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.xs),
+            verticalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
         ) {
             items(items = rows, key = { it.bookUrl }) { row ->
                 FeedsRow(
@@ -242,73 +242,77 @@ private fun FeedsRow(
             ).toString()
         }
     }
-    Row(
+    Surface(
+        shape = DreamoraRadius.cardShape,
+        color = palette.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(DreamoraRadius.md))
-            .clickable(onClick = onClick)
-            .padding(vertical = DreamoraSpacing.xs, horizontal = DreamoraSpacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
+            .clickable(onClick = onClick),
     ) {
-        Box(
-            modifier = Modifier
-                .width(44.dp)
-                .aspectRatio(DreamoraSize.COVER_ASPECT)
-                .clip(RoundedCornerShape(DreamoraRadius.cover)),
+        Row(
+            modifier = Modifier.padding(DreamoraSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
         ) {
-            ImageView(
-                imageModel = cover,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = palette.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = when (row.unread) {
-                    1 -> stringResource(
-                        if (row.isVideo) R.string.feeds_new_episode else R.string.feeds_new_chapter
-                    )
-                    else -> stringResource(
-                        if (row.isVideo) R.string.feeds_new_episodes else R.string.feeds_new_chapters,
-                        row.unread,
-                    )
-                },
-                style = DreamoraType.bookMeta,
-                color = palette.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            latest?.chapterTitle?.takeIf { it.isNotBlank() }?.let { title ->
+            Box(
+                modifier = Modifier
+                    .width(44.dp)
+                    .aspectRatio(DreamoraSize.COVER_ASPECT)
+                    .clip(RoundedCornerShape(DreamoraRadius.cover)),
+            ) {
+                ImageView(
+                    imageModel = cover,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
+                    text = row.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = when (row.unread) {
+                        1 -> stringResource(
+                            if (row.isVideo) R.string.feeds_new_episode else R.string.feeds_new_chapter
+                        )
+                        else -> stringResource(
+                            if (row.isVideo) R.string.feeds_new_episodes else R.string.feeds_new_chapters,
+                            row.unread,
+                        )
+                    },
                     style = DreamoraType.bookMeta,
-                    color = palette.onSurfaceVariant,
+                    color = palette.primary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                latest?.chapterTitle?.takeIf { it.isNotBlank() }?.let { title ->
+                    Text(
+                        text = title,
+                        style = DreamoraType.bookMeta,
+                        color = palette.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                foundAgo?.let {
+                    Text(
+                        text = it,
+                        style = DreamoraType.badge,
+                        color = palette.onSurfaceVariant.copy(alpha = 0.8f),
+                        maxLines = 1,
+                    )
+                }
             }
-            foundAgo?.let {
-                Text(
-                    text = it,
-                    style = DreamoraType.badge,
-                    color = palette.onSurfaceVariant.copy(alpha = 0.8f),
-                    maxLines = 1,
-                )
-            }
+            Icon(
+                Icons.AutoMirrored.Outlined.ArrowForward,
+                null,
+                modifier = Modifier.size(18.dp),
+                tint = palette.primary,
+            )
         }
-        Icon(
-            Icons.AutoMirrored.Outlined.ArrowForward,
-            null,
-            modifier = Modifier.size(18.dp),
-            tint = palette.primary,
-        )
     }
 }

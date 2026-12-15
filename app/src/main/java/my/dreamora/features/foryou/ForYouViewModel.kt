@@ -19,7 +19,6 @@ import my.dreamora.R
 import timber.log.Timber
 import java.util.Locale
 import my.dreamora.feature.local_database.DAOs.LibraryDao
-import my.dreamora.feature.local_database.DAOs.ReadingHistoryDao
 import my.dreamora.scraper.SourceInterface
 import javax.inject.Inject
 
@@ -28,16 +27,6 @@ enum class ForYouEmpty { NoSourcesOfType, NoAnswer }
 
 /** One installed source, as the binding picker lists it. */
 data class ForYouSourceOption(val id: String, val name: String)
-
-/** The shelf's most recently open book, which is what the top card is allowed to talk about. */
-data class ForYouReading(
-    val title: String,
-    val bookUrl: String,
-    val coverUrl: String,
-    val percentRead: Int,
-    val chaptersRead: Int,
-    val chaptersTotal: Int,
-)
 
 data class ForYouUiState(
     val type: ForYouContentType = ForYouContentType.Novel,
@@ -56,7 +45,6 @@ data class ForYouUiState(
     val sources: List<ForYouSourceOption> = emptyList(),
     val boundSourceId: String = "",
     val genres: List<DreamoraGenre> = emptyList(),
-    val reading: ForYouReading? = null,
     /** The last card hidden with a long-press; the screen shows it with an Undo action. */
     val lastHidden: ForYouBook? = null,
     /** Bumps on every hide, so the snackbar re-appears even for the same title. */
@@ -95,7 +83,6 @@ class ForYouViewModel @Inject constructor(
     private val provisioner: ForYouSourceProvisioner,
     private val libraryDao: LibraryDao,
     private val recommendations: RecommendationEngine,
-    readingHistoryDao: ReadingHistoryDao,
 ) : ViewModel() {
 
     private var engineJob: Job? = null
@@ -105,7 +92,6 @@ class ForYouViewModel @Inject constructor(
 
     private var sources: List<SourceInterface.Catalog> = emptyList()
     private var libraryUrls: Set<String> = emptySet()
-    private var historyTitles: List<String> = emptyList()
     /** Keyed by (source, lane) — see [ForYouSlot.key]. */
     private var cursors: Map<String, ForYouCursor> = emptyMap()
     private var seen: MutableSet<String> = HashSet()
@@ -138,14 +124,6 @@ class ForYouViewModel @Inject constructor(
                 // Re-tagging the grid needs no network: the shelf is local.
                 allBooks = allBooks.map { it.copy(inLibrary = it.key in libraryUrls) }
                 publish(allBooks)
-            }
-        }
-        viewModelScope.launch {
-            readingHistoryDao.getAllFlow().collect { rows ->
-                historyTitles = rows.map { it.bookTitle }
-                _state.value = _state.value.copy(
-                    reading = rows.firstOrNull()?.toReading(),
-                )
             }
         }
         viewModelScope.launch {
@@ -287,7 +265,6 @@ class ForYouViewModel @Inject constructor(
                 ),
                 sourceName = sources.firstOrNull { it.id == rec.sourceId }?.name ?: rec.sourceId,
                 inLibrary = false,
-                matchedHistoryTitle = null,
             )
         }
         if (books.isEmpty()) return null
@@ -345,7 +322,7 @@ class ForYouViewModel @Inject constructor(
         }
         val (nextCursors, raw) = step
         cursors = nextCursors
-        val decorated = engine.decorate(raw, libraryUrls, historyTitles)
+        val decorated = engine.decorate(raw, libraryUrls)
         // A hidden book is dropped here too, or a "Load more" would bring the dismissed cover back.
         val fresh = decorated.filter { (replace || it.key !in seen) && it.key !in hiddenKeys }
         seen += decorated.map { it.key }
@@ -394,17 +371,4 @@ class ForYouViewModel @Inject constructor(
 
     private fun signatureOf(list: List<SourceInterface.Catalog>): String =
         list.joinToString("|") { "${it.id}:${it.contentType}" } + "#" + _state.value.type.scope
-
-    private fun my.dreamora.feature.local_database.tables.ReadingHistory.toReading(): ForYouReading {
-        val total = totalChapters.coerceAtLeast(0)
-        val read = readChapters.coerceIn(0, if (total > 0) total else readChapters.coerceAtLeast(0))
-        return ForYouReading(
-            title = bookTitle,
-            bookUrl = bookUrl,
-            coverUrl = bookCoverUrl,
-            percentRead = if (total > 0) (read * 100) / total else 0,
-            chaptersRead = read,
-            chaptersTotal = total,
-        )
-    }
 }

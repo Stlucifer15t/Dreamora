@@ -46,7 +46,8 @@ internal class ReaderViewModel @Inject constructor(
         Timber.d("ReaderStart: initiating session bookUrl=$bookUrl chapterUrl=$chapterUrl")
         readerManager.initiateOrGetSession(
             bookUrl = bookUrl,
-            chapterUrl = chapterUrl
+            chapterUrl = chapterUrl,
+            returnToNarration = introScrollToSpeaker,
         )
     }
 
@@ -168,6 +169,7 @@ internal class ReaderViewModel @Inject constructor(
     val manualHighlightScrollToItem = readerSession.readerManualHighlight.scrollToItem
 
     fun onCloseManually() {
+        if (readerManager.session !== readerSession) return
         Timber.d("onCloseManually: isActive=${readerSession.readerTextToSpeech.isActive.value} isSpeaking=${readerSession.readerTextToSpeech.isSpeaking.value}")
         if (readerSession.readerTextToSpeech.isActive.value) {
             readerManager.detachSession()

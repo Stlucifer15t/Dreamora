@@ -1,53 +1,33 @@
 package my.dreamora.settings
 
-import my.dreamora.settings.ui.hint
 import my.dreamora.settings.ui.label
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import my.dreamora.coreui.BaseActivity
-import my.dreamora.coreui.theme.DreamoraSpacing
 import my.dreamora.coreui.theme.Theme
 import my.dreamora.navigation.NavigationRoutes
 import my.dreamora.settings.ui.SettingsGroup
-import my.dreamora.strings.R
+import my.dreamora.settings.ui.SettingsTitleBar
 
-/**
- * One settings group, as its own screen.
- *
- * The Settings tab lists groups as boxes; tapping one opens this activity with the
- * group's key. It renders the very same `SettingsScreenBody`, filtered to that group and
- * expanded — so a setting cannot exist on one level and be missing on the other, and the
- * two screens share the view model's behaviour by construction (each activity owns its
- * instance, backed by the same DataStore/preferences).
- */
+/** A linked settings group, using the same controls as the main Settings tabs. */
 @AndroidEntryPoint
 class SettingsGroupActivity : BaseActivity() {
 
@@ -113,34 +93,8 @@ private fun Screen(
 
     Scaffold(
         topBar = {
-            Column(modifier = Modifier.statusBarsPadding()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = DreamoraSpacing.xs,
-                            end = DreamoraSpacing.screenH,
-                            top = DreamoraSpacing.sm,
-                            bottom = DreamoraSpacing.xs,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onNavigateBack, modifier = Modifier.size(40.dp)) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.title_settings),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Text(
-                        text = group.label(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+                SettingsTitleBar(group.label(), modifier = Modifier.widthIn(max = 720.dp), onBack = onNavigateBack)
             }
         },
         content = { innerPadding ->
@@ -150,6 +104,7 @@ private fun Screen(
                 groups = setOf(group),
                 reading = viewModel.reading,
                 layout = viewModel.layout,
+                narration = viewModel.narrationRuntime,
                 onRefreshSizes = viewModel::refreshSizes,
                 onAppThemeSelected = viewModel::onAppThemeChange,
                 onDarkModeSelected = viewModel::onDarkModeChange,

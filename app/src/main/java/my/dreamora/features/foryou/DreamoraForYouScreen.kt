@@ -173,7 +173,7 @@ fun DreamoraForYouScreen(
                     )
                     Text(
                         text = stringResource(R.string.for_you_subtitle),
-                        style = DreamoraType.bookMeta,
+                        style = MaterialTheme.typography.bodySmall,
                         color = palette.onSurfaceVariant,
                         maxLines = 2,
                     )
@@ -226,22 +226,19 @@ fun DreamoraForYouScreen(
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     ForYouStatusPill(state = state)
                 }
-                TextButton(
-                    onClick = { showSourcePicker = true },
-                    enabled = state.sourcesOfThisType > 0 || state.boundSourceId.isNotEmpty(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.for_you_change),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                // Hidden rather than disabled when there is nothing to switch to: a gray
+                // "Change" next to an empty tab is noise, not an affordance.
+                if (state.sourcesOfThisType > 0 || state.boundSourceId.isNotEmpty()) {
+                    TextButton(
+                        onClick = { showSourcePicker = true },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.for_you_change),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
-
-            ForYouReadingCard(
-                reading = state.reading,
-                onOpenBook = onOpenBook,
-                modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH),
-            )
 
             // One scroll container for the rails and the pool. Two nested ones — a rail scroller
             // above a grid that scrolls — fight over the fling, and that fight is most of what
@@ -260,31 +257,43 @@ fun DreamoraForYouScreen(
             when {
                 state.books.isEmpty() && state.loading -> ForYouPlaceholders()
 
-                state.empty == ForYouEmpty.NoSourcesOfType -> DreamoraEmptyState(
-                    icon = Icons.Outlined.Extension,
-                    title = stringResource(R.string.for_you_no_sources_title),
-                    message = stringResource(
-                        R.string.for_you_no_sources_message,
-                        stringResource(state.type.labelRes),
-                    ),
-                    actionLabel = stringResource(R.string.for_you_open_extensions),
-                    onAction = onOpenExtensions,
-                    modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH),
-                )
+                state.empty == ForYouEmpty.NoSourcesOfType -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DreamoraEmptyState(
+                        icon = Icons.Outlined.Extension,
+                        title = stringResource(R.string.for_you_no_sources_title),
+                        message = stringResource(
+                            R.string.for_you_no_sources_message,
+                            stringResource(state.type.labelRes),
+                        ),
+                        actionLabel = stringResource(R.string.for_you_open_extensions),
+                        onAction = onOpenExtensions,
+                    )
+                }
 
-                state.books.isEmpty() -> DreamoraEmptyState(
-                    icon = Icons.Outlined.Update,
-                    title = stringResource(R.string.for_you_no_answer_title),
-                    // The failure text is appended rather than hidden: "the tab is empty and I do
-                    // not know why" is the complaint this whole screen exists to answer.
-                    message = stringResource(
-                        if (state.queriedSources > 0) R.string.for_you_no_answer_message
-                        else R.string.for_you_no_answer_offline
-                    ) + state.error?.let { "\n\n" + it }.orEmpty(),
-                    actionLabel = stringResource(R.string.for_you_refresh),
-                    onAction = onRefresh,
-                    modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH),
-                )
+                state.books.isEmpty() -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DreamoraEmptyState(
+                        icon = Icons.Outlined.Update,
+                        title = stringResource(R.string.for_you_no_answer_title),
+                        // The failure text is appended rather than hidden: "the tab is empty and I do
+                        // not know why" is the complaint this whole screen exists to answer.
+                        message = stringResource(
+                            if (state.queriedSources > 0) R.string.for_you_no_answer_message
+                            else R.string.for_you_no_answer_offline
+                        ) + state.error?.let { "\n\n" + it }.orEmpty(),
+                        actionLabel = stringResource(R.string.for_you_refresh),
+                        onAction = onRefresh,
+                    )
+                }
 
                 else -> PullToRefreshBox(
                     isRefreshing = state.loading,
@@ -402,109 +411,6 @@ private fun ForYouStatusPill(state: ForYouUiState) {
 }
 
 /**
- * The top card: the last book this device has an open chapter for, with progress taken straight
- * from the history table. With no history there is nothing to recommend from, so the card says
- * what will happen instead of showing a placeholder book.
- */
-@Composable
-private fun ForYouReadingCard(
-    reading: ForYouReading?,
-    onOpenBook: (BookMetadata) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = MaterialTheme.colorScheme
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = DreamoraRadius.cardShape,
-        color = palette.surfaceVariant.copy(alpha = 0.7f),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(DreamoraSpacing.md),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.md),
-        ) {
-            if (reading == null) {
-                Text(
-                    text = stringResource(R.string.for_you_first_run_card),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.onSurfaceVariant,
-                )
-                return@Surface
-            }
-            val cover = rememberResolvedBookImagePath(
-                bookUrl = reading.bookUrl,
-                imagePath = reading.coverUrl,
-            )
-            Box(
-                modifier = Modifier
-                    .width(52.dp)
-                    .aspectRatio(DreamoraSize.COVER_ASPECT)
-                    .clip(RoundedCornerShape(DreamoraRadius.cover))
-                    .clickable {
-                        onOpenBook(
-                            BookMetadata(
-                                title = reading.title,
-                                url = reading.bookUrl,
-                                coverImageUrl = reading.coverUrl,
-                            )
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                ImageView(
-                    imageModel = cover,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable {
-                        onOpenBook(
-                            BookMetadata(
-                                title = reading.title,
-                                url = reading.bookUrl,
-                                coverImageUrl = reading.coverUrl,
-                            )
-                        )
-                    },
-            ) {
-                Text(
-                    text = stringResource(R.string.for_you_because_you_read),
-                    style = DreamoraType.bookMeta,
-                    color = palette.primary,
-                )
-                Spacer(modifier = Modifier.height(DreamoraSpacing.xxs))
-                Text(
-                    text = reading.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = palette.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(DreamoraSpacing.xxs))
-                Text(
-                    text = if (reading.chaptersTotal > 0) {
-                        stringResource(
-                            R.string.for_you_percent_read,
-                            reading.percentRead,
-                            reading.chaptersRead,
-                            reading.chaptersTotal,
-                        )
-                    } else {
-                        stringResource(R.string.for_you_not_started)
-                    },
-                    style = DreamoraType.bookMeta,
-                    color = palette.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-/**
  * Long-press hides a card, with the same haptic tick the reference gives. Null [onHide]
  * (the expanded rail) gives a no-op, so a press there does nothing rather than lying.
  */
@@ -552,16 +458,6 @@ private fun ForYouBookCell(
             onClick = { onOpenBook(book.metadata) },
             onLongClick = onLongPress,
         )
-        book.matchedHistoryTitle?.let { from ->
-            Spacer(modifier = Modifier.height(DreamoraSpacing.xxs))
-            Text(
-                text = stringResource(R.string.for_you_because_you_read_short, from),
-                style = DreamoraType.bookMeta,
-                color = palette.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

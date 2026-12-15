@@ -155,6 +155,25 @@
     return out;
   };
 
+  // WebCrypto getRandomValues over the host's SecureRandom. CryptoJS (used by
+  // Nuvio providers) requires a native crypto module for salt generation and
+  // throws without one.
+  var dreamoraCrypto = {
+    getRandomValues: function (array) {
+      var parts = String(g.__native_random_bytes(array.byteLength)).split(',');
+      var view = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
+      for (var i = 0; i < view.length; i++) view[i] = parseInt(parts[i] || '0', 10);
+      return array;
+    },
+  };
+  if (!g.crypto || typeof g.crypto.getRandomValues !== 'function') {
+    try {
+      g.crypto = dreamoraCrypto;
+    } catch (e) {
+      Object.defineProperty(g, 'crypto', { value: dreamoraCrypto, configurable: true });
+    }
+  }
+
   function TextEncoder() {}
   TextEncoder.prototype.encode = function (text) { return utf8Encode(text === undefined ? '' : String(text)); };
   g.TextEncoder = TextEncoder;
@@ -543,10 +562,13 @@
 
   var libs = g.__libs;
   g.__hostRegister('cheerio', libs.cheerio);
+  g.__hostRegister('cheerio-without-node-native', libs.cheerio);
   g.__hostRegister('htmlparser2', libs.htmlparser2);
   g.__hostRegister('domhandler', libs.domhandler);
   g.__hostRegister('dayjs', libs.dayjs);
   // LNReader's @libs/aes: the plugins use gcm(key, iv).decrypt(bytes).
   g.__hostRegister('@libs/aes', libs.aes);
+  // Nuvio providers require('crypto-js').
+  g.__hostRegister('crypto-js', libs.cryptoJs);
   g.__decodeBase64 = function (base64, charset) { return g.__native_decode(base64, charset); };
 })(globalThis);

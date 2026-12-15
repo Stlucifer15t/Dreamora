@@ -26,7 +26,10 @@ data class CompatRuntimeInfo(
 
 object CompatRuntime {
 
-    private val READY = setOf(CompatEcosystem.LEGADO, CompatEcosystem.LNREADER, CompatEcosystem.MANGAYOMI)
+    private val READY = setOf(
+        CompatEcosystem.LEGADO, CompatEcosystem.LNREADER,
+        CompatEcosystem.USAGI, CompatEcosystem.NUVIO,
+    )
 
     val runnableEcosystems: Set<CompatEcosystem> get() = READY
 
@@ -40,20 +43,27 @@ object CompatRuntime {
                 "(CSS/XPath/JSONPath/@js). Installed sources appear in Finder.",
         )
 
-        CompatEcosystem.TACHIYOMI -> CompatRuntimeInfo(
-            state = CompatRuntimeState.RUNTIME_NOT_BUNDLED,
-            badge = "apk runtime",
-            detail = "Mihon/Tachiyomi extensions are compiled Kotlin inside an APK. " +
-                "The APK is downloaded and registered, and its metadata is read, but running " +
-                "it needs the eu.kanade.tachiyomi source API shim in the app. " +
-                "Use a JSON/JS source repo for now.",
+        CompatEcosystem.TACHIYOMI, CompatEcosystem.ANIYOMI, CompatEcosystem.MANGAYOMI ->
+            CompatRuntimeInfo(
+                state = CompatRuntimeState.RUNTIME_NOT_BUNDLED,
+                badge = "removed",
+                detail = "This extension format was removed. Manga now uses " +
+                    "Usagi/Kotatsu (Tsuki) plugin jars, novels use LNReader plugins, " +
+                    "and movies/TV use Nuvio providers. Uninstall and reinstall from a supported catalog.",
+            )
+
+        CompatEcosystem.USAGI -> CompatRuntimeInfo(
+            state = CompatRuntimeState.READY,
+            badge = "ready",
+            detail = "Usagi/Kotatsu plugins are dexed jars built against the Tsuki " +
+                "parser library. Installed plugins appear in Finder as manga sources.",
         )
 
-        CompatEcosystem.ANIYOMI -> CompatRuntimeInfo(
-            state = CompatRuntimeState.RUNTIME_NOT_BUNDLED,
-            badge = "apk runtime",
-            detail = "Aniyomi extensions are Mihon APKs with video sources: same runtime " +
-                "requirement as Tachiyomi (source API shim not bundled in this build).",
+        CompatEcosystem.NUVIO -> CompatRuntimeInfo(
+            state = CompatRuntimeState.READY,
+            badge = "ready",
+            detail = "Nuvio providers run in a QuickJS runtime with fetch, axios, " +
+                "cheerio and crypto-js shims. Enabled providers resolve movie/TV streams.",
         )
 
         CompatEcosystem.LNREADER -> CompatRuntimeInfo(
@@ -61,14 +71,6 @@ object CompatRuntime {
             badge = "ready",
             detail = "LNReader plugins run in a QuickJS runtime with the LNReader host " +
                 "(@libs/fetch, storage, cheerio, dayjs). Installed plugins appear in Finder.",
-        )
-
-        CompatEcosystem.MANGAYOMI -> CompatRuntimeInfo(
-            state = CompatRuntimeState.READY,
-            badge = "ready",
-            detail = "Mangayomi JavaScript sources run in a QuickJS runtime with the Client, " +
-                "Document and MProvider globals. Dart sources and video sources are not " +
-                "supported in this build and say so when installed.",
         )
 
         CompatEcosystem.CLOUDSTREAM -> CompatRuntimeInfo(

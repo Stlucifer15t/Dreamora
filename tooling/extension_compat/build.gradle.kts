@@ -18,6 +18,14 @@ android {
     }
 }
 
+// Tsuki marks its parser-facing constructors (filter capabilities/options) as
+// internal API; Dreamora's adapter constructs them when mapping filters.
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.addAll("-opt-in=kotlin.RequiresOptIn", "-opt-in=tsuki.InternalParsersApi")
+    }
+}
+
 dependencies {
     implementation(projects.core)
     implementation(projects.scraper)
@@ -40,15 +48,10 @@ dependencies {
     implementation(libs.rhino)
     implementation(libs.json.path)
 
-    // Tachiyomi/Mihon/Aniyomi extension runtime deps (vendored sources need these)
-    implementation(libs.injekt.core) {
-        exclude(group = "uy.kohesive.injekt", module = "injekt-api")
-    }
-    implementation(libs.rxjava1)
-    implementation(libs.androidx.preference)
-    implementation(libs.okhttp.interceptor.logging)
+    // Usagi/Kotatsu manga plugins (Tsuki parsers in dexed plugin jars)
+    implementation(libs.tsuki)
 
-    // LNReader / Mangayomi JS plugin runtime
+    // JS plugin runtime (LNReader, Nuvio)
     implementation(libs.quickjs.kt)
 
     testImplementation(libs.test.junit)

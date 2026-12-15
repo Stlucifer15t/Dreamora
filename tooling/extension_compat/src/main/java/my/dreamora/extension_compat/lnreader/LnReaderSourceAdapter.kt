@@ -295,6 +295,11 @@ class LnReaderSourceAdapter(
                     )
                 }
                 "Switch" -> JsonPrimitive(active.switchValues[def.key] ?: def.defaultBool())
+                "MultiText" -> JsonArray(
+                    (active.tagInputValues[def.key]
+                        ?: active.textValues[def.key]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+                        ?: def.defaultList()).map { JsonPrimitive(it) },
+                )
                 "Text" -> JsonPrimitive(active.textValues[def.key] ?: def.defaultText())
                 else -> continue
             }
@@ -330,6 +335,7 @@ private class FilterDef(
         "Checkbox" -> LuaFilter.CheckboxGroup(key, label, options, multiselect = true)
         "XCheckbox" -> LuaFilter.TriState(key, label, options)
         "Switch" -> LuaFilter.Switch(key, label, defaultBool())
+        "MultiText" -> LuaFilter.TagInput(key, label, options, allowCustom = true)
         else -> LuaFilter.TextInput(key, label, defaultText())
     }
 }

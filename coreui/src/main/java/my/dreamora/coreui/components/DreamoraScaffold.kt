@@ -81,7 +81,7 @@ fun DreamoraScreenHeader(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = DreamoraType.bookMeta,
+                    style = MaterialTheme.typography.bodySmall,
                     color = DreamoraTheme.colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

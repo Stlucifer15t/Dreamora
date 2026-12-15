@@ -13,8 +13,8 @@ import my.dreamora.extension_compat.core.CompatSourceProviderImpl
 import my.dreamora.extension_compat.core.CompatStorage
 import my.dreamora.extension_compat.legado.LegadoExtensionLoader
 import my.dreamora.extension_compat.lnreader.LnReaderExtensionLoader
-import my.dreamora.extension_compat.mangayomi.MangayomiExtensionLoader
-import my.dreamora.extension_compat.tachiyomi.TachiyomiExtensionLoader
+import my.dreamora.extension_compat.nuvio.NuvioExtensionLoader
+import my.dreamora.extension_compat.usagi.UsagiExtensionLoader
 import my.dreamora.scraper.CompatSourceProvider
 import java.io.File
 import javax.inject.Singleton
@@ -54,20 +54,18 @@ object CompatProviderModule {
         CompatStorage(File(context.filesDir, CompatStorage.DIR_NAME))
 
     /**
-     * Every ecosystem the app can load.
-     *
-     * Tachiyomi/Mihon/Aniyomi (keiyoushi) ship extensions as APKs with dex written
-     * against host APIs (`eu.kanade.tachiyomi.source.model.*`, Injekt, RxJava). That
-     * source API is not part of this build, so the loader only validates the manifest
-     * and dex and then explains itself: registering it is what turns "installed but
-     * unusable here" into a message instead of "no loader for this ecosystem".
+     * Every ecosystem the app can load: Legado rule sources, LNReader novel
+     * plugins, Usagi/Kotatsu manga plugin jars (Tsuki), and Nuvio video
+     * providers. Removed formats (Mihon/Tachiyomi/Aniyomi APKs, Mangayomi)
+     * intentionally have no loader here: their records surface as load errors
+     * with an explanation instead of silently vanishing.
      */
     @Provides
     @Singleton
     fun provideLoaders(
         legado: LegadoExtensionLoader,
         lnReader: LnReaderExtensionLoader,
-        mangayomi: MangayomiExtensionLoader,
-        tachiyomi: TachiyomiExtensionLoader,
-    ): CompatLoaders = CompatLoaders(listOf(legado, lnReader, mangayomi, tachiyomi))
+        usagi: UsagiExtensionLoader,
+        nuvio: NuvioExtensionLoader,
+    ): CompatLoaders = CompatLoaders(listOf(legado, lnReader, usagi, nuvio))
 }

@@ -32,6 +32,13 @@ import javax.inject.Singleton
 
 interface NetworkClient {
     val cookieJar: okhttp3.CookieJar
+
+    /**
+     * Synchronous OkHttp client with the same interceptors/cookies/cache as
+     * [call], for libraries that take a raw client (Tsuki manga parsers).
+     * The [call] path remains the default everywhere else.
+     */
+    val okHttpClient: okhttp3.OkHttpClient get() = okhttp3.OkHttpClient()
     // Резолвер для клиентов, которым нужен тот же DoH-фолбэк, что у скрапера
     // (медиаплеер: провайдер режет системный DNS — раньше видео не грузилось).
     val dns: okhttp3.Dns get() = okhttp3.Dns.SYSTEM
@@ -166,6 +173,9 @@ class ScraperNetworkClient @Inject constructor(
             .followSslRedirects(false)
             .build()
     }
+
+    /** Tsuki parsers drive OkHttp themselves; give them the redirect-following client. */
+    override val okHttpClient: OkHttpClient get() = clientWithRedirects
 
     override suspend fun call(request: Request.Builder, followRedirects: Boolean): Response {
         val built = request.build()

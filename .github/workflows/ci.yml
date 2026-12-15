@@ -85,6 +85,29 @@ jobs:
             :features:settings:testDebugUnitTest \
             --stacktrace --console=plain --continue 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
 
+      - name: Unit tests (reader and TTS)
+        run: |
+          set -o pipefail
+          ./gradlew :features:reader:testDebugUnitTest :tooling:text_to_speech:testDebugUnitTest \
+            --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
+
+      - name: Supertonic model cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/supertonic-models
+          key: supertonic-weights-${{ hashFiles('tooling/text_to_speech/**/SupertonicModels.kt') }}
+
+      - name: Supertonic live inference (host CPU)
+        if: github.event_name != 'pull_request'
+        env:
+          SUPERTONIC_SMOKE_MODELS: ${{ runner.temp }}/supertonic-models
+        run: |
+          set -o pipefail
+          ./gradlew :tooling:text_to_speech:testDebugUnitTest \
+            --tests '*SupertonicInferenceTest' \
+            --stacktrace --console=plain 2>&1 | tee -a "$RUNNER_TEMP/build-output.log"
+
       - name: Unit tests (Lua source reviews and book status)
         # Runs real Lua scripts through LuaSourceAdapter: optional getBookReviews /
         # getBookStatus contracts, item mapping, clamping and errors. Filtered on purpose:
@@ -114,10 +137,10 @@ jobs:
           echo "$OUT" | head -20
           WANT=$(openssl pkcs12 -in keystore/dreamora-release.p12 -passin pass: -nokeys \
             | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')
-          GOT=$(echo "$OUT" | sed -n 's/^V3.0 (APK Signature Scheme v3) Signer #1 certificate SHA-256 digest: //p')
+          GOT=$(echo "$OUT" | sed -n 's/^.*certificate SHA-256 digest: //p' | head -n1 | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')
           echo "bundled key: $WANT"
           echo "apk signer : $GOT"
-          if [ -n "$GOT" ] && [ "$GOT" != "$WANT" ]; then
+          if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
             echo "::error::debug APK is signed with a different certificate than keystore/dreamora-release.p12"
             exit 1
           fi

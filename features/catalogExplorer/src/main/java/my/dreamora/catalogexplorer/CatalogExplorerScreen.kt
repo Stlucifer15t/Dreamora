@@ -61,6 +61,7 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import my.dreamora.coreui.components.ChipOption
+import my.dreamora.coreui.components.DreamoraFilterChip
 import my.dreamora.coreui.components.DreamoraScreenHeader
 import my.dreamora.coreui.theme.DreamoraMotion
 import my.dreamora.coreui.theme.DreamoraRadius
@@ -73,7 +74,6 @@ import my.dreamora.extensions.ExtensionsManagerViewModel
 import my.dreamora.extensions.ExtensionsScreenEvent
 import my.dreamora.extensions.PluginTranslationSettingsDialog
 import my.dreamora.tooling.novel_migration.ui.MigrationTabContent
-import androidx.compose.material3.FilterChip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -258,8 +258,8 @@ fun CatalogExplorerScreen(
                             visible = uiState.showLanguageChips,
                         )
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+                            modifier = Modifier.padding(horizontal = DreamoraSpacing.screenH, vertical = DreamoraSpacing.xs),
                         ) {
                             val contentTypeOptions = listOf(
                                 "" to stringResource(StringsR.string.all_categories),
@@ -268,10 +268,10 @@ fun CatalogExplorerScreen(
                                 "video" to stringResource(StringsR.string.content_type_video),
                             )
                             contentTypeOptions.forEach { (value, label) ->
-                                FilterChip(
+                                DreamoraFilterChip(
+                                    label = label,
                                     selected = uiState.selectedContentType == value,
                                     onClick = { viewModel.toggleContentType(value) },
-                                    label = { Text(label) },
                                 )
                             }
                         }

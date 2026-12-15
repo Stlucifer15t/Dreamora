@@ -196,7 +196,7 @@ class CompatSourceProviderImpl @Inject constructor(
         _infos.value = infos
         val okCount = infos.count { it.loadError == null }
         diagnostics.setReportLine(
-            CompatEcosystem.TACHIYOMI, // report key — an aggregated line across all ecosystems
+            CompatEcosystem.USAGI, // report key — an aggregated line across all ecosystems
             "loaded ${loaded.size} sources from ${records.size} records ($okCount ok, ${records.size - okCount} failed)",
         )
         if (!loadedSignal.isCompleted) loadedSignal.complete(Unit)

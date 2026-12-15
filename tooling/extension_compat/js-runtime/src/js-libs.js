@@ -5,5 +5,6 @@ import * as htmlparser2 from "htmlparser2";
 import * as domhandler from "domhandler";
 import dayjs from "dayjs";
 import * as aes from "@noble/ciphers/aes";
+import CryptoJS from "crypto-js";
 
-globalThis.__libs = { cheerio, htmlparser2, domhandler, dayjs, aes };
+globalThis.__libs = { cheerio, htmlparser2, domhandler, dayjs, aes, cryptoJs: CryptoJS };

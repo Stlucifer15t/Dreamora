@@ -8,21 +8,18 @@ package my.dreamora.extension_compat.core
  * Rules (order matters — most specific first):
  *
  * 1. Repository indexes:
- *    - URL contains `index.min.json` + `apk`/`sources` in the expected shape
- *      → TACHIYOMI (keiyoushi) or ANIYOMI (package `...animeextension...`)
  *    - `plugins.min.json` (array of {id,name,site,lang,version,url,iconUrl})
  *      → LNREADER
- *    - `index.json`/`novel_index.json` with baseUrl/typeSource/itemType fields
- *      → MANGAYOMI
- *    - `repo.json` with {name, pluginLists[]} or `plugins.json` with plugins[]
- *      → CLOUDSTREAM
+ *    - `manifest.json` with a `scrapers[]` array → NUVIO
+ *    - `repo.json` with {name, pluginLists[]} → CLOUDSTREAM
  * 2. Single files, by content:
  *    - JSON with bookSourceName/ruleSearch/ruleBookInfo → LEGADO
- *    - JS with `mangayomiSources` / `extends MProvider` → MANGAYOMI
  *    - JS with `popularNovels`/`parseNovel`/`exports.default` → LNREADER
+ *    - JS with `getStreams` + `module.exports` → NUVIO
+ *    - .jar (dexed Usagi plugin) → USAGI
  *    - .cs3 (zip: classes.dex + manifest.json) → CLOUDSTREAM
- *    - .apk with tachiyomi.extension metadata → TACHIYOMI/ANIYOMI (by package name)
- * 3. YAML → the existing Lua path (NOT compat; never reaches this detector).
+ * 3. Removed formats (Mihon/Tachiyomi/Aniyomi APKs, Mangayomi) → Unknown.
+ * 4. YAML → the existing Lua path (NOT compat; never reaches this detector).
  */
 object FormatDetector {
 
@@ -39,17 +36,11 @@ object FormatDetector {
         val path = lower.substringBefore('?').substringBefore('#')
 
         // ── Repository indexes ─────────────────────────────────────────────────────
-        if (path.endsWith("index.min.json")) {
-            // An Aniyomi index contains eu.kanade.tachiyomi.animeextension.* packages;
-            // without the content it is indistinguishable from keiyoushi — both index
-            // shapes are compatible, the final call happens on load, by content.
-            return Detection.Detected(CompatEcosystem.TACHIYOMI)
-        }
         if (path.endsWith("plugins.min.json") || path.endsWith("plugins.json") && path.contains("lnreader")) {
             return Detection.Detected(CompatEcosystem.LNREADER)
         }
-        if (path.endsWith("novel_index.json") || path.endsWith("index.json") && path.contains("mangayomi")) {
-            return Detection.Detected(CompatEcosystem.MANGAYOMI)
+        if (path.endsWith("manifest.json")) {
+            return Detection.Detected(CompatEcosystem.NUVIO)
         }
         if (path.endsWith("repo.json")) {
             return Detection.Detected(CompatEcosystem.CLOUDSTREAM)
@@ -58,19 +49,18 @@ object FormatDetector {
         // ── Single files, by extension ──────────────────────────────────────────────
         when {
             path.endsWith(".cs3") -> return Detection.Detected(CompatEcosystem.CLOUDSTREAM)
-            path.endsWith(".apk") -> return Detection.Ambiguous(
-                listOf(CompatEcosystem.TACHIYOMI, CompatEcosystem.ANIYOMI)
-            )
+            path.endsWith(".jar") -> return Detection.Detected(CompatEcosystem.USAGI)
+            path.endsWith(".apk") -> return Detection.Unknown // removed format
             path.endsWith(".lua") -> return Detection.Unknown // Lua is outside the compat layer
             path.endsWith(".json") -> {
                 // bookSource or an index — decided by content
                 return Detection.Ambiguous(
-                    listOf(CompatEcosystem.LEGADO, CompatEcosystem.MANGAYOMI)
+                    listOf(CompatEcosystem.LEGADO, CompatEcosystem.LNREADER, CompatEcosystem.NUVIO)
                 )
             }
             path.endsWith(".js") -> {
                 return Detection.Ambiguous(
-                    listOf(CompatEcosystem.LNREADER, CompatEcosystem.MANGAYOMI)
+                    listOf(CompatEcosystem.LNREADER, CompatEcosystem.NUVIO)
                 )
             }
         }
@@ -107,19 +97,20 @@ object FormatDetector {
             ) {
                 return Detection.Detected(CompatEcosystem.LNREADER)
             }
-            // Mangayomi index: baseUrl + typeSource/itemType
+            // Nuvio catalog manifest: {name, scrapers:[{id, filename, ...}]}
+            if (content.contains("\"scrapers\"")) {
+                return Detection.Detected(CompatEcosystem.NUVIO)
+            }
+            // Removed formats stay unknown on purpose.
             if (content.contains("\"typeSource\"") || content.contains("\"itemType\"") ||
-                content.contains("\"isManga\"")
+                content.contains("\"isManga\"") ||
+                (content.contains("\"apk\"") && content.contains("\"sources\""))
             ) {
-                return Detection.Detected(CompatEcosystem.MANGAYOMI)
+                return Detection.Unknown
             }
             // CloudStream repo: pluginLists
             if (content.contains("\"pluginLists\"")) {
                 return Detection.Detected(CompatEcosystem.CLOUDSTREAM)
-            }
-            // Tachiyomi index: apk + sources
-            if (content.contains("\"apk\"") && content.contains("\"sources\"")) {
-                return Detection.Detected(CompatEcosystem.TACHIYOMI)
             }
             // A short bookSource without the keys above — try Legado by structure
             if (content.contains("\"bookSourceUrl\"") || content.contains("\"bookSourceType\"")) {
@@ -128,33 +119,27 @@ object FormatDetector {
             return Detection.Unknown
         }
 
-        // JS content
+        // JS content: removed Mangayomi sources are no longer detected.
         if (content.startsWith("const mangayomiSources") || content.startsWith("var mangayomiSources") ||
             content.startsWith("let mangayomiSources") || content.contains("mangayomiSources =") ||
             content.contains("extends MProvider")
         ) {
-            return Detection.Detected(CompatEcosystem.MANGAYOMI)
+            return Detection.Unknown
+        }
+        if (content.contains("getStreams") && content.contains("module.exports")) {
+            return Detection.Detected(CompatEcosystem.NUVIO)
         }
         if (content.contains("popularNovels") || content.contains("parseNovel") ||
             content.contains("parseChapter") || content.contains("searchNovels")
         ) {
             return Detection.Detected(CompatEcosystem.LNREADER)
         }
-        // exports.default is shared by both, but LNReader plugins usually
-        // declare a class ... extends and export an instance
+        // exports.default is LNReader's shape; a bare CommonJS export could be
+        // either JS ecosystem, so it stays ambiguous.
         if (content.contains("exports.default") || content.contains("module.exports")) {
-            return Detection.Ambiguous(listOf(CompatEcosystem.LNREADER, CompatEcosystem.MANGAYOMI))
+            return Detection.Ambiguous(listOf(CompatEcosystem.LNREADER, CompatEcosystem.NUVIO))
         }
 
         return Detection.Unknown
-    }
-
-    /**
-     * Narrows TACHIYOMI vs ANIYOMI using the index (extension package name).
-     * @param packageName e.g. `eu.kanade.tachiyomi.animeextension.en.foo`.
-     */
-    fun refineByPackageName(ecosystem: CompatEcosystem, packageName: String): CompatEcosystem {
-        if (ecosystem != CompatEcosystem.TACHIYOMI) return ecosystem
-        return if (packageName.contains("animeextension")) CompatEcosystem.ANIYOMI else CompatEcosystem.TACHIYOMI
     }
 }

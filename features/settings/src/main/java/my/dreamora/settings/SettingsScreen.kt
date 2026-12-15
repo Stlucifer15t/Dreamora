@@ -1,23 +1,15 @@
 package my.dreamora.settings
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
-import my.dreamora.coreui.components.DreamoraScreenHeader
-import my.dreamora.coreui.theme.LocalAppTheme
-import my.dreamora.coreui.theme.LocalIsDark
 import my.dreamora.tooling.backup_create.onBackupCreate
 import my.dreamora.tooling.backup_restore.onBackupRestore
 import my.dreamora.navigation.NavigationRoutes
@@ -46,16 +38,7 @@ fun SettingsScreen(
         }
     )
 
-    val appTheme = LocalAppTheme.current
-    val isDark = LocalIsDark.current
-
-    androidx.compose.runtime.key(appTheme, isDark) {
-        Scaffold(
-            topBar = {
-            DreamoraScreenHeader(
-                title = stringResource(id = R.string.title_settings),
-            )
-        },
+    Scaffold(
         content = { innerPadding ->
             SettingsScreenBody(
                 state = viewModel.state,
@@ -104,6 +87,7 @@ fun SettingsScreen(
                 onDeleteNovelPrompt = viewModel::onDeleteNovelPrompt,
                 reading = viewModel.reading,
                 layout = viewModel.layout,
+                narration = viewModel.narrationRuntime,
                 onOpenGroup = { group ->
                     context.startActivity(navigationRoutes.settingsGroup(context, group.name))
                 },
@@ -112,5 +96,4 @@ fun SettingsScreen(
             )
         }
     )
-    }
 }

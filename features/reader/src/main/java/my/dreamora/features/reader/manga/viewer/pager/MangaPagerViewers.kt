@@ -9,16 +9,22 @@ import my.dreamora.features.reader.tools.PageImageLoader
 /**
  * Фабрика пейджер-вьюеров — порт tachiyomisy PagerViewers.
  * WEBTOON-режим обслуживается webtoon-вьюером и в фабрику не попадает.
- * Направление листания фиксировано: R2L (reverseLayout — первая страница
- * справа), как принято для манги.
+ *
+ * [ltr] — направление листания: false (по умолчанию) — R2L, как принято для
+ * манги (первая страница справа); true — LTR для западных комиксов.
  */
 internal fun createPagerViewer(
     context: Context,
     pageImageLoader: PageImageLoader,
     config: AppPreferences,
     scope: CoroutineScope,
+    ltr: Boolean = false,
 ): Viewer {
-    return MangaR2LPagerViewer(context, pageImageLoader, config, scope)
+    return if (ltr) {
+        MangaLTRPagerViewer(context, pageImageLoader, config, scope)
+    } else {
+        MangaR2LPagerViewer(context, pageImageLoader, config, scope)
+    }
 }
 
 /**
@@ -41,4 +47,25 @@ internal class MangaR2LPagerViewer(
     override fun moveRight(): Boolean = prevPage()
 
     override fun moveLeft(): Boolean = nextPage()
+}
+
+/**
+ * Горизонтальный слева-направо пейджер (западные комиксы): первая страница
+ * слева, листание вправо. Тап-зоны остаются семантическими — правая зона
+ * ведёт вперёд, левая назад.
+ */
+internal class MangaLTRPagerViewer(
+    context: Context,
+    pageImageLoader: PageImageLoader,
+    appPreferences: AppPreferences,
+    scope: CoroutineScope,
+) : MangaPagerViewer(context, pageImageLoader, appPreferences, scope) {
+
+    override val isHorizontal: Boolean = true
+
+    override val reverseLayout: Boolean = false
+
+    override fun moveRight(): Boolean = nextPage()
+
+    override fun moveLeft(): Boolean = prevPage()
 }

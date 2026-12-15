@@ -21,6 +21,8 @@ internal data class MangaReaderSettingsState(
     val webtoonSidePadding: Int = 0,
     val navModePager: MangaNavigationMode = MangaNavigationMode.BOTH,
     val navModeWebtoon: MangaNavigationMode = MangaNavigationMode.BOTH,
+    /** Пейджер: true — LTR (западные комиксы), false — RTL (манга). */
+    val pagerLtr: Boolean = false,
     val tappingInverted: Boolean = false,
     val singleTapToOpenSettings: Boolean = false,
     val downloadOnOpen: Boolean = false,
@@ -44,6 +46,7 @@ internal interface MangaReaderSettingsActions {
     fun setWebtoonSidePadding(padding: Int)
     fun setNavModePager(mode: MangaNavigationMode)
     fun setNavModeWebtoon(mode: MangaNavigationMode)
+    fun setPagerLtr(enabled: Boolean)
     fun setTappingInverted(enabled: Boolean)
     fun setSingleTapToOpenSettings(enabled: Boolean)
     fun setDownloadOnOpen(enabled: Boolean)

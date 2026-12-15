@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Dreamora</string>
+    <string name="library_book_count">Bücher im Regal</string>
     <string name="title_library">Bibliothek</string>
     <string name="title_finder">Entdecken</string>
     <string name="title_extensions">Erweiterungen</string>

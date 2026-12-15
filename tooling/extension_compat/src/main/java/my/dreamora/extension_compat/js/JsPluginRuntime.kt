@@ -23,12 +23,12 @@ import java.nio.charset.Charset
 import java.util.Base64
 
 /**
- * One QuickJS runtime hosting one JS plugin (an LNReader or Mangayomi source).
+ * One QuickJS runtime hosting one JS plugin (an LNReader or Nuvio source).
  *
  * [create] installs the natives the host scripts call (`__native_*`), then runs the
  * bundled libraries, the common globals and the ecosystem host. After that the plugin
  * code is loaded with [evaluate] and its methods are reached through the host's
- * dispatcher functions (`__lnDispatch`, `__mgDispatch`).
+ * dispatcher functions (`__lnDispatch`, `__nvDispatch`).
  *
  * QuickJS is single-threaded, so every call goes through one mutex. A call that runs
  * longer than [CALL_TIMEOUT_MS] fails with a timeout.
@@ -95,7 +95,7 @@ class JsPluginRuntime private constructor(
 
         /**
          * Creates a runtime for the ecosystem described by [hostScript] (the plugin contract,
-         * `scripts.lnReader` or `scripts.mangayomi`). [hostName] only labels log lines.
+         * `scripts.lnReader` or `scripts.nuvio`). [hostName] only labels log lines.
          */
         suspend fun create(
             http: JsHttp,
@@ -107,6 +107,18 @@ class JsPluginRuntime private constructor(
             val quickJs = QuickJs.create(Dispatchers.IO)
             try {
                 installNatives(quickJs, http, storage)
+                // CryptoJS (in js-libs) captures the native crypto object when the
+                // bundle loads, so the getRandomValues global must exist BEFORE
+                // js-libs runs — host-common alone would be too late.
+                quickJs.evaluate<Any?>(
+                    "if (typeof globalThis.crypto === 'undefined' || typeof globalThis.crypto.getRandomValues !== 'function') {" +
+                        "globalThis.crypto = { getRandomValues: function (arr) {" +
+                        "var parts = String(__native_random_bytes(arr.byteLength)).split(',');" +
+                        "var view = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);" +
+                        "for (var i = 0; i < view.length; i++) view[i] = parseInt(parts[i] || '0', 10);" +
+                        "return arr; } };\n}",
+                    "crypto-prelude.js",
+                )
                 quickJs.evaluate<Any?>(scripts.libs, "js-libs.js")
                 quickJs.evaluate<Any?>(scripts.common, "host-common.js")
                 quickJs.evaluate<Any?>(hostScript, "$hostName-host.js")
@@ -135,6 +147,12 @@ class JsPluginRuntime private constructor(
             }
             quickJs.function("__native_decode") { args ->
                 decodeBase64(args[0] as String, args[1] as String)
+            }
+            quickJs.function("__native_random_bytes") { args ->
+                val size = (args[0] as Number).toInt().coerceIn(0, 65_536)
+                val bytes = ByteArray(size)
+                java.security.SecureRandom().nextBytes(bytes)
+                bytes.joinToString(",") { (it.toInt() and 0xFF).toString() }
             }
             quickJs.asyncFunction("__native_sleep") { args ->
                 delay((args[0] as Number).toLong().coerceIn(0L, 60_000L))

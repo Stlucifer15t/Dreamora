@@ -188,6 +188,9 @@ internal class MangaReaderActivity : ComponentActivity() {
     private var viewer: Viewer? = null
     private var viewerMode: MangaReadingMode? = null
 
+    /** Направление пейджера, с которым создан текущий вьюер (null — ещё не создан). */
+    private var viewerLtr: Boolean? = null
+
     /** URL главы, на которую вьюер установлен последним setChapter. */
     private var viewerChapterUrl: String? = null
 
@@ -294,6 +297,7 @@ internal class MangaReaderActivity : ComponentActivity() {
         viewerHost.removeAllViews()
         viewer = null
         viewerMode = null
+        viewerLtr = null
         ensureViewer(viewModel.settings.value.readingMode)
         viewerChapterUrl = ready.chapter.url
         viewer?.setChapter(ready.chapter, ready.currentPage)
@@ -302,12 +306,13 @@ internal class MangaReaderActivity : ComponentActivity() {
     // ---------- Вьюер ----------
 
     private fun ensureViewer(mode: MangaReadingMode) {
-        if (viewerMode == mode && viewer != null) return
+        val ltr = appPreferences.MANGA_READER_LTR.value
+        if (viewerMode == mode && viewerLtr == ltr && viewer != null) return
         viewer?.destroy()
         viewerHost.removeAllViews()
         val newViewer = when (mode) {
             MangaReadingMode.WEBTOON -> MangaWebtoonViewer(this, pageImageLoader, appPreferences)
-            else -> createPagerViewer(this, pageImageLoader, appPreferences, lifecycleScope)
+            else -> createPagerViewer(this, pageImageLoader, appPreferences, lifecycleScope, ltr)
         }
         newViewer.onPageChanged = { page -> onViewerPageChanged(page) }
         newViewer.onLastPageReached = { onLastPageReached() }
@@ -335,6 +340,7 @@ internal class MangaReaderActivity : ComponentActivity() {
         )
         viewer = newViewer
         viewerMode = mode
+        viewerLtr = ltr
     }
 
     private fun onViewerPageChanged(page: Int) {
@@ -583,6 +589,7 @@ internal class MangaReaderActivity : ComponentActivity() {
         LaunchedEffect(
             ready?.chapterLoadId,
             settings.readingMode,
+            settings.pagerLtr,
             ready?.bookUrl,
         ) {
             val loaded = uiState as? MangaReaderUiState.Ready ?: return@LaunchedEffect
@@ -701,11 +708,13 @@ internal class MangaReaderActivity : ComponentActivity() {
             if (settings.showPageNumber && ready != null && !toolbarVisible.value &&
                 !showSettingsSheet.value && !showChapterList.value
             ) {
+                val totalPages = ready.chapter.pageCount.coerceAtLeast(1)
                 Text(
                     text = stringResource(
-                        R.string.manga_reader_page_of,
+                        R.string.manga_reader_page_of_percent,
                         ready.currentPage + 1,
                         ready.chapter.pageCount,
+                        ((ready.currentPage + 1) * 100 / totalPages),
                     ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurface,

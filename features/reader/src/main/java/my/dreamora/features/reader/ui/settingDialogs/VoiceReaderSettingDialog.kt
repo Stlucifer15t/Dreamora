@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -100,7 +101,11 @@ import my.dreamora.coreui.theme.rememberMutableStateOf
 import my.dreamora.core.appPreferences.VoicePredefineState
 import my.dreamora.features.reader.features.TextToSpeechSettingData
 import my.dreamora.reader.R
+import my.dreamora.settings.SettingsGroupActivity
+import my.dreamora.settings.ui.SettingsGroup
+import my.dreamora.settings.ui.SettingsNavItem
 import my.dreamora.text_to_speech.VoiceData
+import my.dreamora.text_to_speech.engine.supertonic.SupertonicModels
 
 
 @Composable
@@ -112,6 +117,8 @@ internal fun VoiceReaderSettingDialog(
     var openVoicesDialog by rememberSaveable { mutableStateOf(false) }
     var openOriginalVoiceDialog by rememberSaveable { mutableStateOf(false) }
     val dropdownCustomSavedVoicesExpanded = rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val narrator by state.localNarration
 
     Column {
         AnimatedVisibility(visible = state.isLoadingChapter.value) {
@@ -145,22 +152,32 @@ internal fun VoiceReaderSettingDialog(
                 LaunchedEffect(state.voicePitch.value) { localPitch = state.voicePitch.value }
                 LaunchedEffect(state.voiceSpeed.value) { localSpeed = state.voiceSpeed.value }
 
-                PillSlider(
-                    label = stringResource(R.string.voice_pitch),
-                    value = localPitch,
-                    valueRange = 0.1f..5f,
-                    onValueChange = { localPitch = it },
-                    valueText = "%.2f".format(localPitch),
-                    enabled = !isScrolling,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    onValueChangeFinished = { state.setVoicePitch(localPitch) },
+                SettingsNavItem(
+                    icon = Icons.Filled.RecordVoiceOver,
+                    title = stringResource(R.string.narration_title),
+                    subtitle = narrator?.let { SupertonicModels.forEngine(it.engine)?.displayName }
+                        ?: stringResource(R.string.narration_system),
+                    onClick = { context.startActivity(SettingsGroupActivity.IntentData(context, SettingsGroup.Narration.name)) },
                 )
+                if (narrator == null) {
+                    PillSlider(
+                        label = stringResource(R.string.voice_pitch),
+                        value = localPitch,
+                        valueRange = 0.1f..5f,
+                        onValueChange = { localPitch = it },
+                        valueText = "%.2f".format(localPitch),
+                        enabled = !isScrolling,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        onValueChangeFinished = { state.setVoicePitch(localPitch) },
+                    )
+                }
+                val speeds = if (narrator == null) 0.1f..5f else 0.7f..2f
                 PillSlider(
                     label = stringResource(R.string.voice_speed),
-                    value = localSpeed,
-                    valueRange = 0.1f..5f,
+                    value = localSpeed.coerceIn(speeds),
+                    valueRange = speeds,
                     onValueChange = { localSpeed = it },
-                    valueText = "%.2f".format(localSpeed),
+                    valueText = "%.2f×".format(localSpeed.coerceIn(speeds)),
                     enabled = !isScrolling,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     onValueChangeFinished = { state.setVoiceSpeed(localSpeed) },
@@ -191,21 +208,10 @@ internal fun VoiceReaderSettingDialog(
                             disabledLeadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     )
-                    AssistChip(
-                        label = { Text(text = stringResource(id = R.string.voices)) },
-                        onClick = { openVoicesDialog = !openVoicesDialog },
-                        leadingIcon = { Icon(Icons.Filled.RecordVoiceOver, null, Modifier.size(14.dp)) },
-                        modifier = Modifier.heightIn(min = 30.dp),
-                        enabled = !isScrolling,
-                        colors = AssistChipDefaults.assistChipColors(
-                            leadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            disabledLeadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                    if (parallelEnabled?.value == true) {
+                    if (narrator == null) {
                         AssistChip(
-                            label = { Text(text = stringResource(R.string.original_voice)) },
-                            onClick = { openOriginalVoiceDialog = !openOriginalVoiceDialog },
+                            label = { Text(text = stringResource(id = R.string.voices)) },
+                            onClick = { openVoicesDialog = !openVoicesDialog },
                             leadingIcon = { Icon(Icons.Filled.RecordVoiceOver, null, Modifier.size(14.dp)) },
                             modifier = Modifier.heightIn(min = 30.dp),
                             enabled = !isScrolling,
@@ -214,52 +220,61 @@ internal fun VoiceReaderSettingDialog(
                                 disabledLeadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )
-                    }
-                    AssistChip(
-                        label = { Text(text = stringResource(R.string.saved_voices)) },
-                        onClick = {
-                            dropdownCustomSavedVoicesExpanded.let {
-                                it.value = !it.value
-                            }
-                        },
-                        leadingIcon = { Icon(Icons.Filled.Bookmarks, null, Modifier.size(14.dp)) },
-                        modifier = Modifier.heightIn(min = 30.dp),
-                        enabled = !isScrolling,
-                        colors = AssistChipDefaults.assistChipColors(
-                            leadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            disabledLeadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                    Box {
-                        DropdownCustomSavedVoices(
-                            expanded = dropdownCustomSavedVoicesExpanded,
-                            list = state.customSavedVoices.value,
-                            currentVoice = state.activeVoice.value,
-                            currentVoiceSpeed = state.voiceSpeed.value,
-                            currentVoicePitch = state.voicePitch.value,
-                            onPredefinedSelected = {
-                                state.setVoiceSpeed(it.speed)
-                                state.setVoicePitch(it.pitch)
-                                state.setVoiceId(it.voiceId)
-                            },
-                            setCustomSavedVoices = state.setCustomSavedVoices
+                        if (parallelEnabled?.value == true) {
+                            AssistChip(
+                                label = { Text(text = stringResource(R.string.original_voice)) },
+                                onClick = { openOriginalVoiceDialog = !openOriginalVoiceDialog },
+                                leadingIcon = { Icon(Icons.Filled.RecordVoiceOver, null, Modifier.size(14.dp)) },
+                                modifier = Modifier.heightIn(min = 30.dp),
+                                enabled = !isScrolling,
+                                colors = AssistChipDefaults.assistChipColors(
+                                    leadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    disabledLeadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                        AssistChip(
+                            label = { Text(text = stringResource(R.string.saved_voices)) },
+                            onClick = { dropdownCustomSavedVoicesExpanded.value = !dropdownCustomSavedVoicesExpanded.value },
+                            leadingIcon = { Icon(Icons.Filled.Bookmarks, null, Modifier.size(14.dp)) },
+                            modifier = Modifier.heightIn(min = 30.dp),
+                            enabled = !isScrolling,
+                            colors = AssistChipDefaults.assistChipColors(
+                                leadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledLeadingIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                         )
-                        VoiceSelectorDialog(
-                            availableVoices = state.availableVoices,
-                            currentVoice = state.activeVoice.value,
-                            inputTextFilter = rememberSaveable { mutableStateOf("") },
-                            setVoice = state.setVoiceId,
-                            isDialogOpen = openVoicesDialog,
-                            setDialogOpen = { openVoicesDialog = it }
-                        )
-                        VoiceSelectorDialog(
-                            availableVoices = state.availableVoices,
-                            currentVoice = state.availableVoices.find { it.id == state.originalVoiceId.value },
-                            inputTextFilter = rememberSaveable { mutableStateOf("") },
-                            setVoice = { state.setOriginalVoiceId(it) },
-                            isDialogOpen = openOriginalVoiceDialog,
-                            setDialogOpen = { openOriginalVoiceDialog = it }
-                        )
+                        Box {
+                            DropdownCustomSavedVoices(
+                                expanded = dropdownCustomSavedVoicesExpanded,
+                                list = state.customSavedVoices.value,
+                                currentVoice = state.activeVoice.value,
+                                currentVoiceSpeed = state.voiceSpeed.value,
+                                currentVoicePitch = state.voicePitch.value,
+                                onPredefinedSelected = {
+                                    state.setVoiceSpeed(it.speed)
+                                    state.setVoicePitch(it.pitch)
+                                    state.setVoiceId(it.voiceId)
+                                },
+                                setCustomSavedVoices = state.setCustomSavedVoices,
+                            )
+                            VoiceSelectorDialog(
+                                availableVoices = state.availableVoices,
+                                currentVoice = state.activeVoice.value,
+                                inputTextFilter = rememberSaveable { mutableStateOf("") },
+                                setVoice = state.setVoiceId,
+                                isDialogOpen = openVoicesDialog,
+                                setDialogOpen = { openVoicesDialog = it },
+                            )
+                            VoiceSelectorDialog(
+                                availableVoices = state.availableVoices,
+                                currentVoice = state.availableVoices.find { it.id == state.originalVoiceId.value },
+                                inputTextFilter = rememberSaveable { mutableStateOf("") },
+                                setVoice = { state.setOriginalVoiceId(it) },
+                                isDialogOpen = openOriginalVoiceDialog,
+                                setDialogOpen = { openOriginalVoiceDialog = it },
+                            )
+                        }
                     }
                 }
 

@@ -24,7 +24,6 @@ dependencies {
     implementation(projects.networking)
 
     implementation(libs.material)
-    implementation(libs.androidx.media)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.exoplayer.dash)

@@ -22,10 +22,6 @@ object RepoUrlResolver {
 
     /** Repos holding extension SOURCE code rather than a built index. */
     private val KNOWN_REWRITES = mapOf(
-        // keiyoushi/extensions-source is Kotlin source; the built APKs and index
-        // live in keiyoushi/extensions (branch `repo`)
-        "github.com/keiyoushi/extensions-source" to "https://github.com/keiyoushi/extensions",
-        "github.com/keiyoushi/extensions-source/" to "https://github.com/keiyoushi/extensions",
         // LNReader: plugins live in lnreader-sources, the index in lnreader-plugins.
         // A raw URL rather than /tree/: the branch `plugins/v3.0.0` contains a slash,
         // so in /tree/ form it cannot be told from a path (see RepoUrlResolverTest).
@@ -237,7 +233,7 @@ object RepoUrlResolver {
         val name = path.substringAfterLast('/').lowercase()
         if (!name.contains('.')) return false
         val ext = name.substringAfterLast('.')
-        return ext in setOf("json", "txt", "yaml", "yml", "js")
+        return ext in setOf("json", "txt", "yaml", "yml", "js", "jar")
     }
 
     private fun normalize(input: String): String {
@@ -277,6 +273,6 @@ object RepoUrlResolver {
 
     /** Repository files that can be sources (used by the TREE scan). */
     fun treeFiles(paths: List<Pair<String, Long>>): List<CompatRepoParsers.TreeFile> =
-        paths.filter { (path, _) -> path.substringAfterLast('.', "").lowercase() in setOf("json", "js", "dart") }
+        paths.filter { (path, _) -> path.substringAfterLast('.', "").lowercase() in setOf("json", "js", "jar") }
             .map { (path, size) -> CompatRepoParsers.TreeFile(path, size) }
 }

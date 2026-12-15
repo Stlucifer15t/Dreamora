@@ -1,6 +1,5 @@
 package my.dreamora.features.reader.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -12,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,7 +34,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NavigateBefore
 import androidx.compose.material.icons.automirrored.rounded.NavigateNext
 import androidx.compose.material.icons.filled.CenterFocusWeak
-import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.automirrored.rounded.TextSnippet
 import androidx.compose.material.icons.rounded.Tune
@@ -43,6 +42,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,6 +71,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -153,154 +154,107 @@ private fun MiniPlayerControls(
     extraAction: @Composable () -> Unit = {},
     trailingAction: @Composable () -> Unit = {},
 ) {
-    val badgeHorizPad = 6.dp
-    val badgeVertPad = 2.dp
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(1.dp),
-        modifier = Modifier.padding(start = 2.dp, end = 8.dp, top = 1.dp, bottom = 1.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconButton(
-            onClick = debouncedAction(waitMillis = 100, action = onClose),
-            modifier = Modifier.size(buttonSize)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(
-                Icons.Rounded.Close,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(iconSize)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            )
-        }
-        if (chaptersCount > 0) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-            ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Ch. $chapterCurrentNumber/$chaptersCount",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = badgeHorizPad, vertical = badgeVertPad)
+                    text = if (chaptersCount > 0) stringResource(R.string.chapter_x_over_n, chapterCurrentNumber, chaptersCount)
+                    else stringResource(R.string.narration_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 4.dp)
-                .height(progressHeight)
-                .clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(animatedProgress)
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-        }
-
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = badgeHorizPad, vertical = badgeVertPad)
-            ) {
-                Icon(
-                    Icons.Rounded.AccessTime,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = formatDuration(remaining),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-        }
-
-        IconButton(
-            onClick = debouncedAction(waitMillis = 450) { state.playPreviousItem() },
-            enabled = state.isThereActiveItem.value,
-            modifier = Modifier.size(buttonSize)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.NavigateBefore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(iconCircleSize)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            )
-        }
-        IconButton(
-            onClick = { state.setPlaying(!state.isPlaying.value) },
-            modifier = Modifier.size(playButtonSize)
-        ) {
-            AnimatedContent(
-                targetState = state.isPlaying.value,
-                modifier = Modifier
-                    .size(playIconSize)
-                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                label = ""
-            ) { target ->
-                when (target) {
-                    true -> Icon(
-                        Icons.Rounded.Pause,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    false -> Icon(
-                        Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                if (remaining > 0) {
+                    Text(
+                        text = stringResource(R.string.narration_time_remaining, formatDuration(remaining)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
+            IconButton(
+                onClick = debouncedAction(waitMillis = 100, action = onClose),
+                modifier = Modifier.size(buttonSize),
+            ) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.tts_floating_collapse),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
-        IconButton(
-            onClick = debouncedAction(waitMillis = 450) { state.playNextItem() },
-            enabled = state.isThereActiveItem.value,
-            modifier = Modifier.size(buttonSize)
+        LinearProgressIndicator(
+            progress = { animatedProgress },
+            modifier = Modifier.fillMaxWidth().height(progressHeight),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
         ) {
-            Icon(
-                Icons.AutoMirrored.Rounded.NavigateNext,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(iconCircleSize)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            )
+            IconButton(
+                onClick = debouncedAction(waitMillis = 450) { state.playPreviousItem() },
+                enabled = state.isThereActiveItem.value,
+                modifier = Modifier.size(buttonSize),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.NavigateBefore,
+                    contentDescription = stringResource(R.string.narration_previous_passage),
+                    modifier = Modifier.size(iconCircleSize),
+                )
+            }
+            IconButton(
+                onClick = { state.setPlaying(!state.isPlaying.value) },
+                modifier = Modifier.size(playButtonSize),
+            ) {
+                Box(
+                    modifier = Modifier.size(playIconSize).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val playing = state.isPlaying.value
+                    Icon(
+                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(if (playing) R.string.media_control_pause else R.string.media_control_play),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(iconCircleSize),
+                    )
+                }
+            }
+            IconButton(
+                onClick = debouncedAction(waitMillis = 450) { state.playNextItem() },
+                enabled = state.isThereActiveItem.value,
+                modifier = Modifier.size(buttonSize),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.NavigateNext,
+                    contentDescription = stringResource(R.string.narration_next_passage),
+                    modifier = Modifier.size(iconCircleSize),
+                )
+            }
+            IconButton(
+                onClick = debouncedAction(waitMillis = 100, action = onStartHere),
+                enabled = state.isThereActiveItem.value,
+                modifier = Modifier.size(buttonSize),
+            ) {
+                Icon(
+                    Icons.Filled.CenterFocusWeak,
+                    contentDescription = stringResource(R.string.start_here),
+                    modifier = Modifier.size(iconCircleSize),
+                )
+            }
+            extraAction()
+            trailingAction()
         }
-
-        extraAction()
-
-        IconButton(
-            onClick = debouncedAction(waitMillis = 100, action = onStartHere),
-            enabled = state.isThereActiveItem.value,
-            modifier = Modifier.size(buttonSize)
-        ) {
-            Icon(
-                Icons.Filled.CenterFocusWeak,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(iconCircleSize)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
-            )
-        }
-
-        trailingAction()
     }
 }
 
@@ -365,12 +319,12 @@ private fun FloatingTtsMiniPlayer(
 
     fun lerpf(a: Float, b: Float, t: Float) = a + (b - a) * t
 
-    val buttonSize = lerpf(20f, 28f, ratio).dp
+    val buttonSize = lerpf(26f, 40f, ratio).dp
     val iconSize = lerpf(14f, 22f, ratio).dp
     val iconCircleSize = lerpf(16f, 24f, ratio).dp
-    val playButtonSize = lerpf(24f, 34f, ratio).dp
-    val playIconSize = lerpf(20f, 30f, ratio).dp
-    val progressHeight = lerpf(3f, 6f, ratio).dp
+    val playButtonSize = lerpf(28f, 48f, ratio).dp
+    val playIconSize = lerpf(24f, 40f, ratio).dp
+    val progressHeight = lerpf(3f, 4f, ratio).dp
     val paragraphFontSize = lerpf(9f, 13f, ratio).sp
 
     val currentPanelWidth by rememberUpdatedState(panelWidth)
@@ -426,7 +380,7 @@ private fun FloatingTtsMiniPlayer(
                                 ) {
                                     Icon(
                                         Icons.Rounded.Tune,
-                                        contentDescription = null,
+                                        contentDescription = stringResource(R.string.tts_floating_options),
                                         tint = if (showOpacitySlider) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier
@@ -444,7 +398,7 @@ private fun FloatingTtsMiniPlayer(
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.TextSnippet,
-                                        contentDescription = null,
+                                        contentDescription = stringResource(R.string.tts_floating_paragraph),
                                         tint = if (showTextToggle) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier

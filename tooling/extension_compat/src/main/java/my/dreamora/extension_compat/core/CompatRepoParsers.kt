@@ -16,11 +16,10 @@ import kotlinx.serialization.json.longOrNull
  *
  * | Ecosystem | Index | Shape |
  * |---|---|---|
- * | Mihon/keiyoushi (v2) | `repo.json` → `index.json` | `{name, signingKey, extensionList:{extensions:[…]}}` |
- * | Mihon (v1, legacy) | `index.min.json` | `[{name,pkg,apk,code,version,nsfw,sources:[…]}]` |
  * | Legado | `bookSource.json` / `.txt` | array of bookSources, array of URLs, or a line-per-URL list |
  * | LNReader | `.dist/plugins.min.json` | `[{id,name,site,lang,version,url,iconUrl}]` |
- * | Mangayomi | `index.json`, `novel_index.json` | `[{name,id,baseUrl,sourceCodeUrl,itemType,sourceCodeLanguage,…}]` |
+ * | Usagi | GitHub release assets / jar indexes | dexed `plugin.jar` files (see CompatRepositoryManager) |
+ * | Nuvio | `manifest.json` | `{name, scrapers:[{id,name,filename,…}]}` |
  * | CloudStream | `repo.json` | `{name, pluginLists:[{name,url}]}` → nested `.cs3` lists |
  *
  * No network and no Android here: plain text in, models out — which is why every
@@ -40,13 +39,13 @@ object CompatRepoParsers {
     /** A single bookSource file is never huge; bigger means a collection or junk. */
     private const val MAX_TREE_FILE_BYTES = 4_000_000L
 
-    /** Index file candidates, in preference order (v2 before v1!). */
+    /** Index file candidates, in preference order. */
     val INDEX_FILE_NAMES = listOf(
-        "repo.json",          // Mihon v2 pointer / CloudStream / Mangayomi
-        "index.json",         // Mihon v2 (full), Mangayomi
-        "novel_index.json",   // Mangayomi — novels
+        "manifest.json",      // Nuvio provider catalog
+        "repo.json",          // CloudStream
+        "index.json",         // generic indexes
         "manga_index.json",
-        "index.min.json",     // Mihon v1 / CloudStream
+        "index.min.json",     // CloudStream nested lists
         "plugins.min.json",   // LNReader
         "plugins.json",
         "bookSource.json",    // Legado collections
@@ -95,9 +94,6 @@ object CompatRepoParsers {
             return if (firstLine != null && firstLine.startsWith("http")) CompatEcosystem.LEGADO else null
         }
 
-        if (head.contains("\"extensionList\"") || head.contains("\"index_v2\"")) {
-            return CompatEcosystem.TACHIYOMI
-        }
         if (head.contains("\"bookSourceName\"") || head.contains("\"bookSourceUrl\"") ||
             head.contains("\"bookSourceType\"") || head.contains("\"ruleBookInfo\"") ||
             head.contains("\"ruleSearch\"") || head.contains("\"ruleToc\"")
@@ -105,18 +101,16 @@ object CompatRepoParsers {
             return CompatEcosystem.LEGADO
         }
         if (head.contains("\"pluginLists\"")) return CompatEcosystem.CLOUDSTREAM
-        if (head.contains("\"sourceCodeUrl\"") || head.contains("\"typeSource\"") ||
-            head.contains("\"appMinVerReq\"")
-        ) {
-            return CompatEcosystem.MANGAYOMI
+        if (head.contains("\"scrapers\"")) return CompatEcosystem.NUVIO
+        if ((head.contains("\"jarUrl\"") || head.contains("\"downloadUrl\"")) && head.contains(".jar")) {
+            return CompatEcosystem.USAGI
         }
-        if (head.contains("\"pkg\"") && head.contains("\"apk\"")) return CompatEcosystem.TACHIYOMI
         if (head.contains("\"site\"") && head.contains("\"url\"")) return CompatEcosystem.LNREADER
 
         // Content is inconclusive — last resort: the file name
         return when {
             url.endsWith("plugins.min.json") || url.endsWith("plugins.json") -> CompatEcosystem.LNREADER
-            url.endsWith("novel_index.json") || url.contains("mangayomi") -> CompatEcosystem.MANGAYOMI
+            url.endsWith("manifest.json") -> CompatEcosystem.NUVIO
             url.contains("booksource", ignoreCase = true) -> CompatEcosystem.LEGADO
             else -> null
         }
@@ -134,146 +128,15 @@ object CompatRepoParsers {
         indexUrl: String,
         text: String,
     ): ParsedIndex = when (ecosystem) {
-        CompatEcosystem.TACHIYOMI, CompatEcosystem.ANIYOMI ->
-            parseMihon(repoId, indexUrl, text, ecosystem)
+        // Removed formats: entries in old caches decode but yield nothing.
+        CompatEcosystem.TACHIYOMI, CompatEcosystem.ANIYOMI, CompatEcosystem.MANGAYOMI ->
+            ParsedIndex(ecosystem)
 
         CompatEcosystem.LEGADO -> parseLegado(repoId, indexUrl, text)
         CompatEcosystem.LNREADER -> parseLNReader(repoId, indexUrl, text)
-        CompatEcosystem.MANGAYOMI -> parseMangayomi(repoId, indexUrl, text)
+        CompatEcosystem.USAGI -> parseUsagi(repoId, indexUrl, text)
+        CompatEcosystem.NUVIO -> parseNuvio(repoId, indexUrl, text)
         CompatEcosystem.CLOUDSTREAM -> parseCloudStream(repoId, indexUrl, text)
-    }
-
-    // ── Mihon / Tachiyomi / Aniyomi / keiyoushi ─────────────────────────────
-
-    /**
-     * v2 (current keiyoushi):
-     * ```json
-     * {"name":"Keiyoushi","signingKey":"9add…","extensionList":{"extensions":[
-     *   {"name":"AchyManga","packageName":"eu.kanade…achymanga",
-     *    "resources":{"apkUrl":"https://…/x.apk","iconUrl":"…"},
-     *    "versionCode":"106001","versionName":"1.6.1","contentWarning":"CONTENT_WARNING_MIXED",
-     *    "sources":[{"id":"…","name":"…","language":"es","homeUrl":"https://…"}]}]}}
-     * ```
-     * v1 (legacy): a flat array where `apk` is a file name next to the index.
-     *
-     * One row = one APK: the payload is downloaded once, and the several sources
-     * inside the package are created by the loader itself ([CompatExtensionLoader.load]
-     * returns a list — the more languages a package has, the more rows it produces.
-     */
-    fun parseMihon(
-        repoId: String,
-        indexUrl: String,
-        text: String,
-        declared: CompatEcosystem = CompatEcosystem.TACHIYOMI,
-    ): ParsedIndex {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return ParsedIndex(declared)
-
-        if (trimmed.startsWith("{")) {
-            val root = trimmed.parseObject() ?: return ParsedIndex(declared)
-            val list = root["extensionList"].asObject().arrayOfObjects("extensions")
-                .ifEmpty { root.arrayOfObjects("extensions") }
-                .ifEmpty { root.arrayOfObjects("plugins") }
-            val repoName = root.stringOr("name")
-            val signing = root.stringOr("signingKey", "signingKeyFingerprint")
-            val entries = list.mapNotNull { ext ->
-                mihonV2Entry(ext, repoId, indexUrl, declared, signing)
-            }
-            return ParsedIndex(
-                ecosystem = declared,
-                repoName = repoName,
-                signerFingerprint = signing,
-                entries = entries.distinctByKey(CompatRepoEntry::key),
-            )
-        }
-
-        val array = trimmed.parseArray() ?: return ParsedIndex(declared)
-        val entries = array.mapNotNull { el ->
-            val obj = el as? JsonObject ?: return@mapNotNull null
-            val pkg = obj.stringOr("pkg", "packageName")
-            val name = obj.stringOr("name")
-            if (isOutdatedStub(name) || (pkg.isBlank() && name.isBlank())) return@mapNotNull null
-            val sources = obj.arrayOfObjects("sources")
-            val first = sources.firstOrNull()
-            val apkUrl = absolutize(indexUrl, obj.stringOr("apk", "apkName"))
-            val ecosystem = if (pkg.contains("animeextension")) CompatEcosystem.ANIYOMI else declared
-            CompatRepoEntry(
-                key = pkg.ifBlank { name },
-                repoId = repoId,
-                name = name.ifBlank { pkg.substringAfterLast('.') },
-                ecosystem = ecosystem,
-                version = obj.stringOr("version", "versionName"),
-                versionCode = obj.longOf("code", "versionCode") ?: 0L,
-                language = first.languagesOr("lang", "language").ifBlank { obj.languagesOr("lang") },
-                baseUrl = first.stringOr("baseUrl", "homeUrl").trimEnd('/'),
-                payloadUrl = apkUrl,
-                iconUrl = obj.stringOr("icon").ifBlank { null },
-                contentType = if (ecosystem == CompatEcosystem.ANIYOMI) "video" else "manga",
-                nsfw = obj.longOf("nsfw") == 1L,
-                description = sources.sourceNames(),
-                payloadKind = CompatPayloadKind.APK,
-                extra = meta("sourceCount" to if (sources.size > 1) sources.size.toString() else null),
-            )
-        }
-        return ParsedIndex(
-            ecosystem = declared,
-            entries = entries.distinctByKey(CompatRepoEntry::key),
-        )
-    }
-
-    private fun mihonV2Entry(
-        ext: JsonObject,
-        repoId: String,
-        indexUrl: String,
-        declared: CompatEcosystem,
-        signing: String,
-    ): CompatRepoEntry? {
-        val pkg = ext.stringOr("packageName", "pkg")
-        val name = ext.stringOr("name")
-        if (pkg.isBlank() && name.isBlank()) return null
-        if (isOutdatedStub(name)) return null
-        val resources = ext["resources"].asObject()
-        val apkRelative = resources.stringOr("apkUrl").ifBlank { ext.stringOr("apk", "apkName") }
-        val apkUrl = absolutize(indexUrl, apkRelative)
-        val sources = ext.arrayOfObjects("sources")
-        val first = sources.firstOrNull()
-        val warning = ext.stringOr("contentWarning")
-        val ecosystem = if (pkg.contains("animeextension")) CompatEcosystem.ANIYOMI else declared
-        return CompatRepoEntry(
-            key = pkg.ifBlank { name },
-            repoId = repoId,
-            name = name.ifBlank { pkg.substringAfterLast('.') },
-            ecosystem = ecosystem,
-            version = ext.stringOr("versionName", "version"),
-            versionCode = ext.longOf("versionCode", "code") ?: 0L,
-            language = first.languagesOr("language", "lang").ifBlank { ext.languagesOr("lang") },
-            baseUrl = first.stringOr("homeUrl", "baseUrl").trimEnd('/'),
-            payloadUrl = apkUrl,
-            iconUrl = resources.stringOr("iconUrl").ifBlank { null },
-            contentType = if (ecosystem == CompatEcosystem.ANIYOMI) "video" else "manga",
-            nsfw = warning.contains("NSFW", ignoreCase = true) || ext.longOf("nsfw") == 1L,
-            description = sources.sourceNames(),
-            payloadKind = CompatPayloadKind.fromUrlOrName(apkUrl.ifBlank { "package.apk" }),
-            signerFingerprint = signing,
-            size = resources.longOf("apkSize", "size") ?: 0L,
-            extra = meta(
-                "sourceCount" to if (sources.size > 1) sources.size.toString() else null,
-                "contentWarning" to warning.ifBlank { null },
-                "extensionLib" to resources.stringOr("extensionLib").ifBlank {
-                    ext.stringOr("extensionLib", "libVersion").ifBlank { null }
-                },
-                "jarUrl" to resources.stringOr("jarUrl").ifBlank { null },
-            ),
-        )
-    }
-
-    /**
-     * A Mihon repository puts a stub for outdated clients into `index.min.json`
-     * ("Outdated App", "Update to Mihon 0.20.1+"). That is not a source.
-     */
-    private fun isOutdatedStub(name: String): Boolean {
-        val n = name.lowercase()
-        return n.contains("outdated") || n.contains("update to") || n.contains("please update")
     }
 
     // ── Legado ───────────────────────────────────────────────────────────────
@@ -458,60 +321,99 @@ object CompatRepoParsers {
         )
     }
 
-    // ── Mangayomi ────────────────────────────────────────────────────────────
+    // ── Usagi / Kotatsu (Tsuki plugin jars) ───────────────────────────────────
 
     /**
-     * `[{"name":"…","id":756554088,"baseUrl":"https://…","lang":"ar","typeSource":"single",
-     *    "sourceCodeUrl":"https://…/x.js","itemType":2,"isManga":false,
-     *    "sourceCodeLanguage":1,"version":"0.0.1","isNsfw":false,"appMinVerReq":"0.5.0"}]`
-     *
-     * `itemType`: 0 = manga, 1 = anime, 2 = novel. `sourceCodeLanguage`: 0 = Dart, 1 = JS.
+     * A jar index: an array, or `{plugins|extensions:[…]}`, whose rows point at
+     * dexed plugin jars via `url`/`downloadUrl`/`jarUrl`. The usual Usagi
+     * distribution (GitHub release assets) is handled in CompatRepositoryManager;
+     * this covers plain hosted indexes. One row = one jar = one or more sources.
      */
-    fun parseMangayomi(repoId: String, indexUrl: String, text: String): ParsedIndex {
+    fun parseUsagi(repoId: String, indexUrl: String, text: String): ParsedIndex {
         val trimmed = text.trim()
-        val array: List<JsonObject> = if (trimmed.startsWith("[")) {
+        val objects: List<JsonObject> = if (trimmed.startsWith("[")) {
             trimmed.parseArray().orEmpty().filterIsInstance<JsonObject>()
         } else {
-            trimmed.parseObject().arrayOfObjects("sources")
+            val root = trimmed.parseObject()
+            root.arrayOfObjects("plugins")
+                .ifEmpty { root.arrayOfObjects("extensions") }
+                .ifEmpty { root.arrayOfObjects("sources") }
         }
-        val entries = array.mapNotNull { obj ->
-            val name = obj.stringOr("name")
-            val baseUrl = obj.stringOr("baseUrl").trimEnd('/')
-            if (name.isBlank() && baseUrl.isBlank()) return@mapNotNull null
-            val id = obj.stringOr("id")
-            val codeUrl = obj.stringOr("sourceCodeUrl", "jsCodeUrl", "dartCodeUrl")
-            val isDart = codeUrl.endsWith(".dart", ignoreCase = true) ||
-                obj.stringOr("dartCodeUrl").isNotBlank()
+        val entries = objects.mapNotNull { obj ->
+            val jarUrl = absolutize(
+                indexUrl,
+                obj.stringOr("jarUrl", "downloadUrl", "url", "sourceUrl"),
+            )
+            if (!jarUrl.substringBefore('?').endsWith(".jar", ignoreCase = true)) return@mapNotNull null
+            val fallbackName = jarUrl.substringAfterLast('/').substringBeforeLast('.')
+            val name = obj.stringOr("name", "title").ifBlank { fallbackName }
+            val declaredType = obj.stringOr("contentType", "type").lowercase()
             CompatRepoEntry(
-                key = id.ifBlank { name.ifBlank { baseUrl } },
+                key = obj.stringOr("id", "key").ifBlank { fallbackName.ifBlank { name } },
                 repoId = repoId,
-                name = name.ifBlank { hostOf(baseUrl) },
-                ecosystem = CompatEcosystem.MANGAYOMI,
-                version = obj.stringOr("version", "versionLast"),
-                versionCode = obj.longOf("versionCode") ?: 0L,
+                name = name,
+                ecosystem = CompatEcosystem.USAGI,
+                version = obj.stringOr("version", "versionName", "tag"),
                 language = obj.languagesOr("lang", "language"),
-                baseUrl = baseUrl,
-                payloadUrl = absolutize(indexUrl, codeUrl),
-                iconUrl = obj.stringOr("iconUrl").ifBlank { null },
-                contentType = when {
-                    obj.longOf("itemType") == 1L -> "video"
-                    obj.longOf("itemType") == 0L || obj.boolOr("isManga") -> "manga"
-                    else -> ""
-                },
-                nsfw = obj.boolOr("isNsfw") || obj.boolOr("nsfw"),
-                description = obj.stringOr("notes").ifBlank { obj.stringOr("typeSource") },
-                payloadKind = if (isDart) CompatPayloadKind.DART else CompatPayloadKind.JS,
+                baseUrl = obj.stringOr("baseUrl", "site", "homeUrl").trimEnd('/'),
+                payloadUrl = jarUrl,
+                iconUrl = obj.stringOr("iconUrl", "icon", "logo").ifBlank { null },
+                contentType = if (declaredType == "video") "video" else "manga",
+                nsfw = obj.boolOr("nsfw"),
+                description = obj.stringOr("description"),
+                payloadKind = CompatPayloadKind.JAR,
+            )
+        }.distinctByKey(CompatRepoEntry::key)
+        return ParsedIndex(
+            ecosystem = CompatEcosystem.USAGI,
+            repoName = indexUrl.substringAfterLast('/').ifBlank { hostOf(indexUrl) },
+            entries = entries,
+        )
+    }
+
+    // ── Nuvio ─────────────────────────────────────────────────────────────────
+
+    /**
+     * Nuvio provider catalog: `{name, version, scrapers:[{id,name,version,
+     * filename,supportedTypes,formats,logo,contentLanguage,…}]}`. One row = one
+     * JS provider file; installing downloads it into the Nuvio runtime.
+     */
+    fun parseNuvio(repoId: String, indexUrl: String, text: String): ParsedIndex {
+        val root = text.trim().parseObject() ?: return ParsedIndex(CompatEcosystem.NUVIO)
+        val scrapers = root.arrayOfObjects("scrapers")
+        val entries = scrapers.mapNotNull { obj ->
+            val id = obj.stringOr("id", "key")
+            val name = obj.stringOr("name", "title")
+            val filename = obj.stringOr("filename", "url", "file")
+            if (id.isBlank() && name.isBlank() && filename.isBlank()) return@mapNotNull null
+            val types = (obj["supportedTypes"] as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
+                .orEmpty()
+            val formats = (obj["formats"] as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim() }
+                .orEmpty()
+            CompatRepoEntry(
+                key = id.ifBlank { name.ifBlank { filename.substringAfterLast('/') } },
+                repoId = repoId,
+                name = name.ifBlank { id },
+                ecosystem = CompatEcosystem.NUVIO,
+                version = obj.stringOr("version"),
+                language = obj.languagesOr("contentLanguage", "lang", "language"),
+                payloadUrl = absolutize(indexUrl, filename),
+                iconUrl = obj.stringOr("logo", "iconUrl", "icon").ifBlank { null },
+                contentType = "video",
+                description = obj.stringOr("description"),
+                payloadKind = CompatPayloadKind.JS,
                 extra = meta(
-                    "appMinVerReq" to obj.stringOr("appMinVerReq").ifBlank { null },
-                    "typeSource" to obj.stringOr("typeSource").ifBlank { null },
-                    "cloudflare" to if (obj.boolOr("hasCloudflare")) "true" else null,
+                    "supportedTypes" to types.joinToString(",").ifBlank { null },
+                    "formats" to formats.joinToString(",").ifBlank { null },
+                    "author" to obj.stringOr("author").ifBlank { null },
                 ),
             )
         }.distinctByKey(CompatRepoEntry::key)
-
         return ParsedIndex(
-            ecosystem = CompatEcosystem.MANGAYOMI,
-            repoName = indexUrl.substringAfterLast('/').ifBlank { hostOf(indexUrl) },
+            ecosystem = CompatEcosystem.NUVIO,
+            repoName = root.stringOr("name").ifBlank { hostOf(indexUrl) },
             entries = entries,
         )
     }
@@ -581,52 +483,6 @@ object CompatRepoParsers {
         }.distinctByKey(CompatRepoEntry::key)
     }
 
-    // ── Mihon v2 `repo.json` (a pointer, not an index) ────────────────────────
-
-    /**
-     * The `repo.json` of a second-generation Mihon repository is not a source list,
-     * it is a pointer:
-     * ```json
-     * {"index_v2":"https://…/index.pb","meta":{"name":"Keiyoushi",
-     *  "website":"https://keiyoushi.github.io","signingKeyFingerprint":"9add…"}}
-     * ```
-     * `index_v2` points at protobuf, which we cannot read — but next to it there is
-     * always a JSON variant of the same index, which is why it ranks first.
-     */
-    data class RepoPointer(
-        val repoName: String,
-        val signerFingerprint: String,
-        /** Index candidates in attempt order (absolute or relative). */
-        val indexUrls: List<String>,
-    )
-
-    fun parseRepoPointer(text: String): RepoPointer? {
-        val trimmed = text.trim()
-        if (!trimmed.startsWith("{")) return null
-        val root = trimmed.parseObject() ?: return null
-        val pointer = root.stringOr("index_v2", "indexUrl", "index")
-        val meta = root["meta"].asObject()
-        val urls = ArrayList<String>(2)
-        if (pointer.isNotBlank()) {
-            if (pointer.endsWith(".pb", ignoreCase = true)) {
-                urls += pointer.dropLast(3) + ".json"
-            }
-            urls += pointer
-        } else if (root.stringOr("name").isNotBlank() && meta != null) {
-            // `repo.json` without a pointer: the repository sits next to index.json
-            urls += "index.json"
-            urls += "index.min.json"
-        } else {
-            return null
-        }
-        return RepoPointer(
-            repoName = root.stringOr("name").ifBlank { meta.stringOr("name") },
-            signerFingerprint = root.stringOr("signingKey")
-                .ifBlank { meta.stringOr("signingKeyFingerprint", "signingKey") },
-            indexUrls = urls,
-        )
-    }
-
     // ── TREE: a repository with no index, sources as separate files ────────────
 
     data class TreeFile(val path: String, val size: Long = 0)
@@ -650,12 +506,13 @@ object CompatRepoParsers {
                 val kind = when (file.path.substringAfterLast('.', "").lowercase()) {
                     "json" -> CompatPayloadKind.JSON
                     "js" -> CompatPayloadKind.JS
-                    "dart" -> CompatPayloadKind.DART
+                    "jar" -> CompatPayloadKind.JAR
                     else -> return@mapNotNull null
                 }
-                val eco = ecosystem ?: when (kind) {
-                    CompatPayloadKind.DART -> CompatEcosystem.MANGAYOMI
-                    CompatPayloadKind.JS -> CompatEcosystem.LNREADER
+                val eco = when {
+                    kind == CompatPayloadKind.JAR -> CompatEcosystem.USAGI
+                    ecosystem != null -> ecosystem
+                    kind == CompatPayloadKind.JS -> CompatEcosystem.LNREADER
                     else -> CompatEcosystem.LEGADO
                 }
                 CompatRepoEntry(

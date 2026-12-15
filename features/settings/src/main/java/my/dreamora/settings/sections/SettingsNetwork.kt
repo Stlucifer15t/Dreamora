@@ -1,22 +1,20 @@
 package my.dreamora.settings.sections
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Http
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,27 +26,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import my.dreamora.settings.ui.SettingsRow
 import my.dreamora.coreui.theme.DreamoraSpacing
-import my.dreamora.coreui.theme.colorAccent
-import my.dreamora.coreui.theme.textPadding
 import my.dreamora.network.interceptors.UAPresets
 import my.dreamora.settings.R
-import my.dreamora.settings.ui.ExpressiveSwitch
 import my.dreamora.settings.ui.PremiumSectionHeader
-import my.dreamora.settings.ui.PremiumSettingsRow
-import androidx.compose.ui.text.font.FontWeight
+import my.dreamora.settings.ui.SettingsDivider
+import my.dreamora.settings.ui.SettingsNavItem
+import my.dreamora.settings.ui.SettingsToggleItem
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -68,36 +62,17 @@ internal fun SettingsNetwork(
             icon = Icons.Outlined.Public,
             title = stringResource(id = R.string.network),
             summary = stringResource(id = R.string.network_summary),
-            accent = MaterialTheme.colorScheme.primary,
         )
 
         var showUserAgentDialog by remember { mutableStateOf(false) }
-        PremiumSettingsRow(
-            modifier = Modifier.textPadding().padding(top = DreamoraSpacing.sm),
-            headlineContent = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.scraper_user_agent),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (scraperUserAgent.value.isBlank())
-                            stringResource(R.string.default_user_agent)
-                        else
-                            scraperUserAgent.value.take(50) + if (scraperUserAgent.value.length > 50) "..." else "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Http, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            },
-            onClick = { showUserAgentDialog = true }
+        SettingsNavItem(
+            icon = Icons.Outlined.Http,
+            title = stringResource(R.string.scraper_user_agent),
+            subtitle = if (scraperUserAgent.value.isBlank())
+                stringResource(R.string.default_user_agent)
+            else
+                scraperUserAgent.value.take(50) + if (scraperUserAgent.value.length > 50) "..." else "",
+            onClick = { showUserAgentDialog = true },
         )
 
         if (showUserAgentDialog) {
@@ -109,38 +84,17 @@ internal fun SettingsNetwork(
             )
         }
 
-        PremiumSettingsRow(
-            modifier = Modifier.textPadding(),
-            headlineContent = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.cloudflare_bypass),
-                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.cloudflare_bypass_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    ExpressiveSwitch(
-                        checked = cloudflareBypassEnabled.value,
-                        onCheckedChange = {
-                            cloudflareBypassEnabled.value = it
-                        }
-                    )
-                }
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Security, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+        SettingsDivider()
+
+        SettingsToggleItem(
+            icon = Icons.Outlined.Security,
+            title = stringResource(R.string.cloudflare_bypass),
+            subtitle = stringResource(R.string.cloudflare_bypass_description),
+            checked = cloudflareBypassEnabled.value,
+            onCheckedChange = { cloudflareBypassEnabled.value = it },
         )
+
+        SettingsDivider()
 
         DelayRow(
             title = stringResource(R.string.download_delay),
@@ -179,6 +133,8 @@ internal fun SettingsNetwork(
             }
         )
 
+        SettingsDivider()
+
         BatteryOptimizationRow(
             context = context,
             icon = Icons.Outlined.Security,
@@ -186,6 +142,7 @@ internal fun SettingsNetwork(
     }
 }
 
+/** Delay rows cycle through fixed steps on tap; the current value sits in primary colour. */
 @Composable
 private fun DelayRow(
     title: String,
@@ -194,37 +151,20 @@ private fun DelayRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     onClick: () -> Unit,
 ) {
-    PremiumSettingsRow(
-        modifier = Modifier.textPadding().clickable { onClick() },
-        headlineContent = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (value.isNotBlank()) {
-                        Text(
-                            text = value,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                }
+    SettingsNavItem(
+        icon = icon,
+        title = title,
+        subtitle = description,
+        onClick = onClick,
+        trailing = if (value.isNotBlank()) {
+            {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
-        },
-        leadingContent = {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
+        } else null,
     )
 }
 
@@ -247,38 +187,13 @@ private fun BatteryOptimizationRow(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    PremiumSettingsRow(
-        modifier = Modifier.textPadding(),
-        headlineContent = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.battery_optimization),
-                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(
-                            if (isIgnoringBatteryOptimizations.value) R.string.battery_optimization_disabled
-                            else R.string.battery_optimization_enabled
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(R.string.battery_optimization_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        leadingContent = {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        },
+    SettingsNavItem(
+        icon = icon,
+        title = stringResource(R.string.battery_optimization),
+        subtitle = stringResource(
+            if (isIgnoringBatteryOptimizations.value) R.string.battery_optimization_disabled
+            else R.string.battery_optimization_enabled
+        ),
         onClick = {
             if (isIgnoringBatteryOptimizations.value) {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -317,7 +232,7 @@ private fun PremiumUserAgentDialog(
                 val presetEntries = remember { UAPresets.allPresets().entries.toList() }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(DreamoraSpacing.sm),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(DreamoraSpacing.sm),
                 ) {
                     FilterChip(
                         selected = tempUserAgent.isBlank(),
@@ -362,7 +277,7 @@ private fun PremiumUserAgentDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = DreamoraSpacing.md),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End
                 ) {
                     TextButton(
                         onClick = onCancel,

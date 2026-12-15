@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -38,7 +39,6 @@ import my.dreamora.coreui.theme.AppTheme
 import my.dreamora.coreui.theme.DarkMode
 import my.dreamora.coreui.theme.InternalTheme
 import my.dreamora.features.reader.features.TextToSpeechSettingData
-import my.dreamora.features.reader.manager.ReaderManager
 import my.dreamora.features.reader.ui.FloatingTtsOverlayContent
 import my.dreamora.core.utils.isServiceRunning
 import javax.inject.Inject
@@ -71,8 +71,6 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
         private var positionInitialized = mutableStateOf(false)
 
         private var instance: FloatingTtsService? = null
-        @Volatile
-        private var explicitStop = false
 
         fun start(ctx: Context) {
             if (!isRunning(ctx)) {
@@ -82,7 +80,6 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
         }
 
         fun stop(ctx: Context) {
-            explicitStop = true
             ctx.stopService(Intent(ctx, FloatingTtsService::class.java))
         }
 
@@ -101,9 +98,6 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
     @Inject
     lateinit var appPreferences: AppPreferences
 
-    @Inject
-    lateinit var readerManager: ReaderManager
-
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
 
@@ -119,8 +113,9 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
 
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_STOP) return
             appPreferences.FLOATING_TTS_ENABLED.value = false
-            readerManager.session?.requestTtsStop()
+            stopSelf()
         }
     }
 
@@ -128,17 +123,12 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
 
     override fun onCreate() {
         super.onCreate()
-        explicitStop = false
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, createNotification())
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(stopReceiver, IntentFilter(ACTION_STOP), Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(stopReceiver, IntentFilter(ACTION_STOP))
-        }
+        ContextCompat.registerReceiver(this, stopReceiver, IntentFilter(ACTION_STOP), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         displayDensity = resources.displayMetrics.density
@@ -179,15 +169,9 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(stopReceiver) }
-        val wasExplicit = explicitStop
-        explicitStop = false
         instance = null
         removeOverlay()
         lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
-        if (!wasExplicit) {
-            runCatching { appPreferences.FLOATING_TTS_ENABLED.value = false }
-            runCatching { readerManager.session?.requestTtsStop() }
-        }
         super.onDestroy()
     }
 
@@ -464,7 +448,7 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
     }
 
     private fun createNotification(): Notification {
-        val stopIntent = Intent(ACTION_STOP)
+        val stopIntent = Intent(ACTION_STOP).setPackage(packageName)
         val stopPendingIntent = PendingIntent.getBroadcast(
             this, 1, stopIntent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -477,7 +461,7 @@ internal class FloatingTtsService : Service(), LifecycleOwner, SavedStateRegistr
             .setDeleteIntent(stopPendingIntent)
             .addAction(
                 R.drawable.ic_media_control_stop,
-                getString(R.string.close),
+                getString(R.string.tts_floating_hide),
                 stopPendingIntent
             )
             .build()
