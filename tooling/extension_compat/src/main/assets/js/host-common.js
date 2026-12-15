@@ -155,6 +155,25 @@
     return out;
   };
 
+  // WebCrypto getRandomValues over the host's SecureRandom. CryptoJS (used by
+  // Nuvio providers) requires a native crypto module for salt generation and
+  // throws without one.
+  var dreamoraCrypto = {
+    getRandomValues: function (array) {
+      var decoded = base64ToBytes(g.__native_random_bytes(array.byteLength));
+      new Uint8Array(array.buffer, array.byteOffset, array.byteLength)
+        .set(decoded.subarray(0, array.byteLength));
+      return array;
+    },
+  };
+  if (!g.crypto || typeof g.crypto.getRandomValues !== 'function') {
+    try {
+      g.crypto = dreamoraCrypto;
+    } catch (e) {
+      Object.defineProperty(g, 'crypto', { value: dreamoraCrypto, configurable: true });
+    }
+  }
+
   function TextEncoder() {}
   TextEncoder.prototype.encode = function (text) { return utf8Encode(text === undefined ? '' : String(text)); };
   g.TextEncoder = TextEncoder;

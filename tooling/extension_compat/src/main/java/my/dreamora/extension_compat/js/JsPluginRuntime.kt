@@ -136,6 +136,12 @@ class JsPluginRuntime private constructor(
             quickJs.function("__native_decode") { args ->
                 decodeBase64(args[0] as String, args[1] as String)
             }
+            quickJs.function("__native_random_bytes") { args ->
+                val size = (args[0] as Number).toInt().coerceIn(0, 65_536)
+                val bytes = ByteArray(size)
+                java.security.SecureRandom().nextBytes(bytes)
+                Base64.getEncoder().encodeToString(bytes)
+            }
             quickJs.asyncFunction("__native_sleep") { args ->
                 delay((args[0] as Number).toLong().coerceIn(0L, 60_000L))
                 null
