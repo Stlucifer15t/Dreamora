@@ -1,0 +1,487 @@
+# CI build log
+run: https://github.com/Stlucifer15t/Dreamora/actions/runs/49437068476
+commit: 6f36e050c299bf033b46e855a48b4901e1c4b39a
+
+## my.dreamora.scraper.LuaSourceAdapterReviewsTest  tests=5 failures=0 errors=0
+## my.dreamora.scraper.LuaSourceAdapterBookStatusTest  tests=5 failures=0 errors=0
+## my.dreamora.extension_compat.repo.RepoUrlResolverTest  tests=18 failures=0 errors=0
+## my.dreamora.extension_compat.repo.CompatRepoParsersTest  tests=22 failures=0 errors=0
+## my.dreamora.extension_compat.js.JsHostRuntimeTest  tests=7 failures=0 errors=0
+## my.dreamora.extension_compat.legado.LegadoRuleEngineTest  tests=25 failures=0 errors=0
+## my.dreamora.text_to_speech.engine.NarrationChunkTest  tests=3 failures=0 errors=0
+## my.dreamora.text_to_speech.engine.TtsEngineSelectionTest  tests=9 failures=0 errors=0
+## my.dreamora.text_to_speech.DelimiterAwareTextSplitterTest  tests=3 failures=0 errors=0
+## my.dreamora.text_to_speech.VoiceRankerTest  tests=5 failures=0 errors=0
+## my.dreamora.text_to_speech.engine.supertonic.TtsModelManagerTest  tests=3 failures=0 errors=0
+## my.dreamora.text_to_speech.TextToSpeechManagerCalibrationTest  tests=5 failures=0 errors=0
+## my.dreamora.text_to_speech.engine.NarrationPreprocessorTest  tests=10 failures=0 errors=0
+## my.dreamora.text_to_speech.engine.supertonic.SupertonicInferenceTest  tests=2 failures=0 errors=0
+## my.dreamora.text_to_speech.engine.WavDecoderTest  tests=3 failures=0 errors=0
+## my.dreamora.text_to_speech.engine.GoogleCloudTtsEngineMappingTest  tests=3 failures=0 errors=0
+## my.dreamora.features.reader.LastReadPositionTest  tests=4 failures=0 errors=0
+## my.dreamora.features.reader.features.ApplyRecentPairTest  tests=6 failures=0 errors=0
+## my.dreamora.features.reader.tools.ApplyUserRegexRulesTest  tests=9 failures=0 errors=0
+## my.dreamora.features.reader.tools.FontsLoaderTest  tests=20 failures=0 errors=0
+## my.dreamora.features.reader.features.ShouldRecordRecentPairTest  tests=6 failures=0 errors=0
+## my.dreamora.features.reader.tools.TextToItemsConverterTest  tests=8 failures=0 errors=0
+## my.dreamora.features.reader.tools.SentenceSplitterTest  tests=56 failures=0 errors=0
+## ManualHighlightIndexTest  tests=17 failures=0 errors=0
+## my.dreamora.features.reader.manga.viewer.webtoon.MangaWebtoonWindowTest  tests=7 failures=0 errors=0
+## my.dreamora.features.reader.video.VideoChaptersListTextTest  tests=5 failures=0 errors=0
+## my.dreamora.features.reader.ChapterSequenceTest  tests=12 failures=0 errors=0
+## my.dreamora.features.reader.video.VideoGesturesTest  tests=7 failures=0 errors=0
+## my.dreamora.features.reader.tools.SplitParagraphPairTest  tests=6 failures=0 errors=0
+## my.dreamora.features.reader.video.VideoVariantProbeTest  tests=2 failures=0 errors=0
+## my.dreamora.features.reader.features.MapPositionTest  tests=7 failures=0 errors=0
+## my.dreamora.features.reader.ReaderTypeTest  tests=12 failures=0 errors=0
+## my.dreamora.features.reader.services.NarratorTransportTest  tests=3 failures=0 errors=0
+## my.dreamora.features.reader.manga.MangaReaderViewModelTest  tests=26 failures=0 errors=0
+## my.dreamora.features.reader.video.VideoDownloadPausedNotificationTest  tests=5 failures=0 errors=0
+## my.dreamora.features.reader.manga.viewer.pager.SafePageIndexTest  tests=4 failures=0 errors=0
+## my.dreamora.features.reader.manga.viewer.webtoon.AccumulatedPixelsTest  tests=5 failures=0 errors=0
+## ReaderItemBinarySearchTest  tests=13 failures=0 errors=0
+## my.dreamora.features.reader.tools.ResolveParagraphTranslationsTest  tests=7 failures=0 errors=0
+## my.dreamora.features.reader.tools.SentenceSplitterCorpusTest  tests=1 failures=0 errors=0
+## my.dreamora.features.reader.video.VideoDownloadStateTest  tests=4 failures=0 errors=0
+## my.dreamora.features.reader.video.VideoVariantLabelTest  tests=2 failures=0 errors=0
+## my.dreamora.features.reader.tools.BackgroundImageLoaderTest  tests=20 failures=0 errors=0
+## ManualHighlightDragDeltaTest  tests=6 failures=0 errors=0
+## my.dreamora.settings.ReadingTimeLogTest  tests=5 failures=0 errors=0
+## my.dreamora.settings.ActiveDaysTest  tests=5 failures=0 errors=0
+## my.dreamora.settings.ReadingStreakTest  tests=6 failures=0 errors=0
+
+## key build lines
+
+## diagnostics
+=== extension_compat: generated Hilt/Dagger sources ===
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/di/CompatProviderModule_ProvideLoadersFactory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/di/CompatProviderModule_ProvideCompatStorageFactory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/legado/LegadoExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/nuvio/NuvioExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/lnreader/LnReaderExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/usagi/UsagiExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/core/CompatSourceProviderImpl_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/core/CompatRepositoryManager_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/core/CompatDiagnostics_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/hilt_aggregated_deps/_my_dreamora_extension_compat_di_CompatModule.java
+tooling/extension_compat/build/generated/ksp/debug/java/hilt_aggregated_deps/_my_dreamora_extension_compat_di_CompatProviderModule.java
+tooling/extension_compat/build/generated/source/buildConfig/debug/my/dreamora/extension_compat/BuildConfig.java
+=== CompatModule* generated? ===
+./tooling/extension_compat/build/generated/ksp/debug/java/hilt_aggregated_deps/_my_dreamora_extension_compat_di_CompatModule.java
+=== Hilt modules and providers generated in tooling/extension_compat ===
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/legado/LegadoExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/nuvio/NuvioExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/lnreader/LnReaderExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/usagi/UsagiExtensionLoader_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/core/CompatSourceProviderImpl_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/core/CompatRepositoryManager_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/my/dreamora/extension_compat/core/CompatDiagnostics_Factory.java
+tooling/extension_compat/build/generated/ksp/debug/java/hilt_aggregated_deps
+tooling/extension_compat/build/generated/ksp/debug/java/hilt_aggregated_deps/_my_dreamora_extension_compat_di_CompatModule.java
+tooling/extension_compat/build/generated/ksp/debug/java/hilt_aggregated_deps/_my_dreamora_extension_compat_di_CompatProviderModule.java
+=== which module was changed recently, for context ===
+6f36e05 Merge 1479a3225bd59b7c848bdc71eaccee69f6b4a26e into 07285b8ad9ecf4aefdbfbf48a7d70edb512a0cf6
+
+## last 400 lines
+```
+> Task :features:sourceExplorer:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :features:webview:generateDebugAssets UP-TO-DATE
+> Task :features:catalogExplorer:compileDebugKotlin UP-TO-DATE
+> Task :features:webview:mergeDebugAssets
+> Task :features:chaptersList:compileDebugKotlin UP-TO-DATE
+> Task :tooling:application_workers:generateDebugAssets UP-TO-DATE
+> Task :tooling:application_workers:mergeDebugAssets UP-TO-DATE
+> Task :features:catalogExplorer:compileDebugJavaWithJavac UP-TO-DATE
+> Task :tooling:backup_create:generateDebugAssets UP-TO-DATE
+> Task :features:chaptersList:compileDebugJavaWithJavac UP-TO-DATE
+> Task :tooling:backup_create:mergeDebugAssets UP-TO-DATE
+> Task :tooling:backup_restore:generateDebugAssets UP-TO-DATE
+> Task :tooling:backup_restore:mergeDebugAssets UP-TO-DATE
+> Task :tooling:epub_importer:generateDebugAssets UP-TO-DATE
+> Task :tooling:epub_importer:mergeDebugAssets
+> Task :tooling:epub_parser:generateDebugAssets UP-TO-DATE
+> Task :tooling:local_source:kspDebugKotlin UP-TO-DATE
+> Task :tooling:epub_parser:mergeDebugAssets UP-TO-DATE
+> Task :features:chaptersList:transformDebugClassesWithAsm UP-TO-DATE
+> Task :features:catalogExplorer:transformDebugClassesWithAsm UP-TO-DATE
+> Task :features:catalogExplorer:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :features:chaptersList:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :tooling:local_database:generateDebugAssets UP-TO-DATE
+> Task :tooling:extension_compat:generateDebugAssets UP-TO-DATE
+> Task :tooling:local_source:generateDebugAssets UP-TO-DATE
+> Task :tooling:local_database:mergeDebugAssets UP-TO-DATE
+> Task :tooling:novel_migration:generateDebugAssets UP-TO-DATE
+> Task :tooling:novel_migration:mergeDebugAssets
+> Task :tooling:text_to_speech:generateDebugAssets UP-TO-DATE
+> Task :tooling:local_source:mergeDebugAssets
+> Task :tooling:text_translator:domain:generateDebugAssets UP-TO-DATE
+> Task :tooling:text_to_speech:mergeDebugAssets UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:generateDebugAssets UP-TO-DATE
+> Task :tooling:text_translator:domain:mergeDebugAssets UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:mergeDebugAssets UP-TO-DATE
+> Task :tooling:extension_compat:mergeDebugAssets
+> Task :core:processDebugJavaRes UP-TO-DATE
+> Task :coreui:processDebugJavaRes UP-TO-DATE
+> Task :data:processDebugJavaRes UP-TO-DATE
+> Task :navigation:processDebugJavaRes UP-TO-DATE
+> Task :networking:processDebugJavaRes UP-TO-DATE
+> Task :scraper:processDebugJavaRes UP-TO-DATE
+> Task :strings:processDebugJavaRes NO-SOURCE
+> Task :tooling:local_source:compileDebugKotlin UP-TO-DATE
+> Task :tooling:local_source:compileDebugJavaWithJavac UP-TO-DATE
+> Task :features:catalogExplorer:processDebugJavaRes
+> Task :tooling:local_source:transformDebugClassesWithAsm UP-TO-DATE
+> Task :tooling:local_source:bundleLibCompileToJarDebug UP-TO-DATE
+> Task :features:chaptersList:processDebugJavaRes
+> Task :features:databaseExplorer:processDebugJavaRes
+> Task :features:extensions:processDebugJavaRes
+> Task :features:globalSourceSearch:processDebugJavaRes
+> Task :features:historyExplorer:processDebugJavaRes
+> Task :features:libraryExplorer:processDebugJavaRes
+> Task :features:reader:processDebugJavaRes UP-TO-DATE
+> Task :app:kspDebugKotlin UP-TO-DATE
+> Task :features:settings:processDebugJavaRes UP-TO-DATE
+> Task :features:sourceExplorer:processDebugJavaRes
+> Task :features:webview:processDebugJavaRes
+> Task :tooling:application_workers:processDebugJavaRes UP-TO-DATE
+> Task :tooling:backup_create:processDebugJavaRes UP-TO-DATE
+> Task :tooling:backup_restore:processDebugJavaRes UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :tooling:epub_importer:processDebugJavaRes
+> Task :tooling:epub_parser:processDebugJavaRes UP-TO-DATE
+> Task :tooling:extension_compat:processDebugJavaRes UP-TO-DATE
+> Task :tooling:local_database:processDebugJavaRes UP-TO-DATE
+> Task :tooling:local_source:processDebugJavaRes
+> Task :app:compileDebugKotlin UP-TO-DATE
+> Task :tooling:novel_migration:processDebugJavaRes
+> Task :app:compressDebugAssets
+> Task :tooling:text_to_speech:processDebugJavaRes UP-TO-DATE
+> Task :tooling:text_translator:domain:processDebugJavaRes UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:processDebugJavaRes UP-TO-DATE
+> Task :app:processDebugJavaRes
+> Task :app:compileDebugJavaWithJavac
+> Task :app:desugarDebugFileDependencies
+> Task :features:libraryExplorer:bundleLibRuntimeToDirDebug
+> Task :app:checkDebugDuplicateClasses
+> Task :app:generateDebugGlobalSynthetics
+> Task :tooling:epub_importer:bundleLibRuntimeToDirDebug
+> Task :app:mergeDebugJavaResource
+> Task :features:chaptersList:bundleLibRuntimeToDirDebug
+> Task :features:reader:bundleLibRuntimeToDirDebug
+> Task :features:settings:bundleLibRuntimeToDirDebug
+> Task :tooling:application_workers:bundleLibRuntimeToDirDebug
+> Task :tooling:local_source:bundleLibRuntimeToDirDebug
+> Task :features:catalogExplorer:bundleLibRuntimeToDirDebug
+> Task :tooling:novel_migration:bundleLibRuntimeToDirDebug
+> Task :features:extensions:bundleLibRuntimeToDirDebug
+> Task :app:mergeExtDexDebug
+> Task :features:globalSourceSearch:bundleLibRuntimeToDirDebug
+> Task :features:databaseExplorer:bundleLibRuntimeToDirDebug
+> Task :features:sourceExplorer:bundleLibRuntimeToDirDebug
+> Task :features:historyExplorer:bundleLibRuntimeToDirDebug
+> Task :features:webview:bundleLibRuntimeToDirDebug
+> Task :navigation:bundleLibRuntimeToDirDebug
+> Task :tooling:backup_create:bundleLibRuntimeToDirDebug
+> Task :tooling:backup_restore:bundleLibRuntimeToDirDebug
+> Task :data:bundleLibRuntimeToDirDebug
+> Task :tooling:extension_compat:bundleLibRuntimeToDirDebug
+> Task :scraper:bundleLibRuntimeToDirDebug
+> Task :coreui:bundleLibRuntimeToDirDebug
+> Task :tooling:local_database:bundleLibRuntimeToDirDebug
+> Task :tooling:epub_parser:bundleLibRuntimeToDirDebug
+> Task :tooling:text_translator:translator_nop:bundleLibRuntimeToDirDebug
+> Task :tooling:text_translator:domain:bundleLibRuntimeToDirDebug
+> Task :tooling:text_to_speech:bundleLibRuntimeToDirDebug
+> Task :networking:bundleLibRuntimeToDirDebug
+> Task :core:bundleLibRuntimeToDirDebug
+> Task :strings:bundleLibRuntimeToDirDebug
+> Task :features:libraryExplorer:bundleLibRuntimeToJarDebug
+> Task :features:chaptersList:bundleLibRuntimeToJarDebug
+> Task :tooling:local_source:bundleLibRuntimeToJarDebug
+> Task :features:catalogExplorer:bundleLibRuntimeToJarDebug
+> Task :features:databaseExplorer:bundleLibRuntimeToJarDebug
+> Task :features:sourceExplorer:bundleLibRuntimeToJarDebug
+> Task :features:historyExplorer:bundleLibRuntimeToJarDebug
+> Task :app:hiltCollectClassesDebug
+> Task :features:webview:bundleLibRuntimeToJarDebug
+> Task :core:writeDebugAarMetadata UP-TO-DATE
+> Task :coreui:writeDebugAarMetadata UP-TO-DATE
+> Task :data:writeDebugAarMetadata UP-TO-DATE
+> Task :navigation:writeDebugAarMetadata UP-TO-DATE
+> Task :networking:writeDebugAarMetadata UP-TO-DATE
+> Task :scraper:writeDebugAarMetadata UP-TO-DATE
+> Task :strings:writeDebugAarMetadata UP-TO-DATE
+> Task :features:catalogExplorer:writeDebugAarMetadata
+> Task :features:chaptersList:writeDebugAarMetadata
+> Task :features:databaseExplorer:writeDebugAarMetadata
+> Task :features:extensions:writeDebugAarMetadata
+> Task :features:globalSourceSearch:writeDebugAarMetadata
+> Task :features:historyExplorer:writeDebugAarMetadata
+> Task :features:libraryExplorer:writeDebugAarMetadata
+> Task :features:reader:writeDebugAarMetadata UP-TO-DATE
+> Task :features:settings:writeDebugAarMetadata UP-TO-DATE
+> Task :features:sourceExplorer:writeDebugAarMetadata
+> Task :features:webview:writeDebugAarMetadata
+> Task :tooling:application_workers:writeDebugAarMetadata UP-TO-DATE
+> Task :tooling:backup_create:writeDebugAarMetadata UP-TO-DATE
+> Task :tooling:backup_restore:writeDebugAarMetadata UP-TO-DATE
+> Task :tooling:epub_importer:writeDebugAarMetadata
+> Task :tooling:epub_parser:writeDebugAarMetadata UP-TO-DATE
+> Task :tooling:extension_compat:writeDebugAarMetadata
+> Task :tooling:local_database:writeDebugAarMetadata UP-TO-DATE
+> Task :tooling:local_source:writeDebugAarMetadata
+> Task :tooling:novel_migration:writeDebugAarMetadata
+> Task :tooling:text_to_speech:writeDebugAarMetadata UP-TO-DATE
+> Task :tooling:text_translator:domain:writeDebugAarMetadata UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:writeDebugAarMetadata UP-TO-DATE
+> Task :app:hiltAggregateDepsDebug
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:compileDebugNavigationResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :core:extractDeepLinksDebug UP-TO-DATE
+> Task :core:processDebugManifest UP-TO-DATE
+> Task :coreui:extractDeepLinksDebug UP-TO-DATE
+> Task :coreui:processDebugManifest UP-TO-DATE
+> Task :data:extractDeepLinksDebug UP-TO-DATE
+> Task :data:processDebugManifest UP-TO-DATE
+> Task :navigation:extractDeepLinksDebug UP-TO-DATE
+> Task :navigation:processDebugManifest UP-TO-DATE
+> Task :networking:extractDeepLinksDebug UP-TO-DATE
+> Task :networking:processDebugManifest UP-TO-DATE
+> Task :scraper:extractDeepLinksDebug UP-TO-DATE
+> Task :scraper:processDebugManifest UP-TO-DATE
+> Task :strings:extractDeepLinksDebug UP-TO-DATE
+> Task :strings:processDebugManifest UP-TO-DATE
+> Task :features:catalogExplorer:extractDeepLinksDebug FROM-CACHE
+> Task :features:catalogExplorer:processDebugManifest
+> Task :features:chaptersList:extractDeepLinksDebug FROM-CACHE
+> Task :features:chaptersList:processDebugManifest
+> Task :features:databaseExplorer:extractDeepLinksDebug FROM-CACHE
+> Task :features:databaseExplorer:processDebugManifest
+> Task :features:extensions:extractDeepLinksDebug FROM-CACHE
+> Task :features:extensions:processDebugManifest
+> Task :features:globalSourceSearch:extractDeepLinksDebug FROM-CACHE
+> Task :features:globalSourceSearch:processDebugManifest
+> Task :features:historyExplorer:extractDeepLinksDebug FROM-CACHE
+> Task :features:historyExplorer:processDebugManifest
+> Task :features:libraryExplorer:extractDeepLinksDebug FROM-CACHE
+> Task :features:libraryExplorer:processDebugManifest
+> Task :features:reader:extractDeepLinksDebug UP-TO-DATE
+> Task :features:reader:processDebugManifest UP-TO-DATE
+> Task :features:settings:extractDeepLinksDebug UP-TO-DATE
+> Task :features:settings:processDebugManifest UP-TO-DATE
+> Task :features:sourceExplorer:extractDeepLinksDebug FROM-CACHE
+> Task :features:sourceExplorer:processDebugManifest
+> Task :features:webview:extractDeepLinksDebug FROM-CACHE
+> Task :features:webview:processDebugManifest
+> Task :tooling:application_workers:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:application_workers:processDebugManifest UP-TO-DATE
+> Task :tooling:backup_create:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:backup_create:processDebugManifest UP-TO-DATE
+> Task :tooling:backup_restore:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:backup_restore:processDebugManifest UP-TO-DATE
+> Task :tooling:epub_importer:extractDeepLinksDebug FROM-CACHE
+> Task :tooling:epub_importer:processDebugManifest
+> Task :tooling:epub_parser:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:epub_parser:processDebugManifest UP-TO-DATE
+> Task :tooling:extension_compat:extractDeepLinksDebug FROM-CACHE
+> Task :tooling:extension_compat:processDebugManifest
+> Task :tooling:local_database:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:local_database:processDebugManifest UP-TO-DATE
+> Task :tooling:local_source:extractDeepLinksDebug FROM-CACHE
+> Task :tooling:local_source:processDebugManifest
+> Task :tooling:novel_migration:extractDeepLinksDebug FROM-CACHE
+> Task :tooling:novel_migration:processDebugManifest
+> Task :tooling:text_to_speech:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:text_to_speech:processDebugManifest UP-TO-DATE
+> Task :tooling:text_translator:domain:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:text_translator:domain:processDebugManifest UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:extractDeepLinksDebug UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:processDebugManifest UP-TO-DATE
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
+> Task :core:mapDebugSourceSetPaths UP-TO-DATE
+> Task :core:compileDebugLibraryResources UP-TO-DATE
+> Task :coreui:mapDebugSourceSetPaths UP-TO-DATE
+> Task :coreui:compileDebugLibraryResources UP-TO-DATE
+> Task :data:mapDebugSourceSetPaths UP-TO-DATE
+> Task :data:compileDebugLibraryResources UP-TO-DATE
+> Task :navigation:mapDebugSourceSetPaths UP-TO-DATE
+> Task :navigation:compileDebugLibraryResources UP-TO-DATE
+> Task :networking:mapDebugSourceSetPaths UP-TO-DATE
+> Task :networking:compileDebugLibraryResources UP-TO-DATE
+> Task :scraper:mapDebugSourceSetPaths UP-TO-DATE
+> Task :scraper:compileDebugLibraryResources UP-TO-DATE
+> Task :strings:mapDebugSourceSetPaths UP-TO-DATE
+> Task :strings:compileDebugLibraryResources UP-TO-DATE
+> Task :features:catalogExplorer:mapDebugSourceSetPaths
+> Task :features:catalogExplorer:compileDebugLibraryResources FROM-CACHE
+> Task :features:chaptersList:mapDebugSourceSetPaths
+> Task :features:chaptersList:compileDebugLibraryResources FROM-CACHE
+> Task :features:databaseExplorer:mapDebugSourceSetPaths
+> Task :features:databaseExplorer:compileDebugLibraryResources FROM-CACHE
+> Task :features:extensions:mapDebugSourceSetPaths
+> Task :features:extensions:compileDebugLibraryResources
+> Task :features:globalSourceSearch:mapDebugSourceSetPaths
+> Task :features:globalSourceSearch:compileDebugLibraryResources FROM-CACHE
+> Task :features:historyExplorer:mapDebugSourceSetPaths
+> Task :features:historyExplorer:compileDebugLibraryResources FROM-CACHE
+> Task :features:libraryExplorer:mapDebugSourceSetPaths
+> Task :features:libraryExplorer:compileDebugLibraryResources FROM-CACHE
+> Task :features:reader:mapDebugSourceSetPaths UP-TO-DATE
+> Task :features:reader:compileDebugLibraryResources UP-TO-DATE
+> Task :features:settings:mapDebugSourceSetPaths UP-TO-DATE
+> Task :features:settings:compileDebugLibraryResources UP-TO-DATE
+> Task :features:sourceExplorer:mapDebugSourceSetPaths
+> Task :features:sourceExplorer:compileDebugLibraryResources FROM-CACHE
+> Task :features:webview:mapDebugSourceSetPaths
+> Task :features:webview:compileDebugLibraryResources FROM-CACHE
+> Task :tooling:application_workers:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:application_workers:compileDebugLibraryResources UP-TO-DATE
+> Task :tooling:backup_create:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:backup_create:compileDebugLibraryResources UP-TO-DATE
+> Task :tooling:backup_restore:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:backup_restore:compileDebugLibraryResources UP-TO-DATE
+> Task :tooling:epub_importer:mapDebugSourceSetPaths
+> Task :tooling:epub_importer:compileDebugLibraryResources FROM-CACHE
+> Task :tooling:epub_parser:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:epub_parser:compileDebugLibraryResources UP-TO-DATE
+> Task :tooling:extension_compat:mapDebugSourceSetPaths
+> Task :tooling:extension_compat:compileDebugLibraryResources FROM-CACHE
+> Task :tooling:local_database:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:local_database:compileDebugLibraryResources UP-TO-DATE
+> Task :tooling:local_source:mapDebugSourceSetPaths
+> Task :tooling:local_source:compileDebugLibraryResources FROM-CACHE
+> Task :tooling:novel_migration:mapDebugSourceSetPaths
+> Task :tooling:novel_migration:compileDebugLibraryResources FROM-CACHE
+> Task :tooling:text_to_speech:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:text_to_speech:compileDebugLibraryResources UP-TO-DATE
+> Task :tooling:text_translator:domain:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:text_translator:domain:compileDebugLibraryResources UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:mapDebugSourceSetPaths UP-TO-DATE
+> Task :tooling:text_translator:translator_nop:compileDebugLibraryResources UP-TO-DATE
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugJniLibFolders
+> Task :core:mergeDebugJniLibFolders
+> Task :core:mergeDebugNativeLibs NO-SOURCE
+> Task :core:copyDebugJniLibsProjectOnly
+> Task :coreui:mergeDebugJniLibFolders
+> Task :coreui:mergeDebugNativeLibs NO-SOURCE
+> Task :coreui:copyDebugJniLibsProjectOnly
+> Task :data:mergeDebugJniLibFolders
+> Task :data:mergeDebugNativeLibs NO-SOURCE
+> Task :data:copyDebugJniLibsProjectOnly
+> Task :navigation:mergeDebugJniLibFolders
+> Task :navigation:mergeDebugNativeLibs NO-SOURCE
+> Task :navigation:copyDebugJniLibsProjectOnly
+> Task :networking:mergeDebugJniLibFolders
+> Task :networking:mergeDebugNativeLibs NO-SOURCE
+> Task :networking:copyDebugJniLibsProjectOnly
+> Task :scraper:mergeDebugJniLibFolders
+> Task :scraper:mergeDebugNativeLibs NO-SOURCE
+> Task :scraper:copyDebugJniLibsProjectOnly
+> Task :strings:mergeDebugJniLibFolders
+> Task :strings:mergeDebugNativeLibs NO-SOURCE
+> Task :strings:copyDebugJniLibsProjectOnly
+> Task :features:catalogExplorer:mergeDebugJniLibFolders
+> Task :features:catalogExplorer:mergeDebugNativeLibs NO-SOURCE
+> Task :features:catalogExplorer:copyDebugJniLibsProjectOnly
+> Task :features:chaptersList:mergeDebugJniLibFolders
+> Task :features:chaptersList:mergeDebugNativeLibs NO-SOURCE
+> Task :features:chaptersList:copyDebugJniLibsProjectOnly
+> Task :features:databaseExplorer:mergeDebugJniLibFolders
+> Task :features:databaseExplorer:mergeDebugNativeLibs NO-SOURCE
+> Task :features:databaseExplorer:copyDebugJniLibsProjectOnly
+> Task :features:extensions:mergeDebugJniLibFolders
+> Task :features:extensions:mergeDebugNativeLibs NO-SOURCE
+> Task :features:extensions:copyDebugJniLibsProjectOnly
+> Task :features:globalSourceSearch:mergeDebugJniLibFolders
+> Task :features:globalSourceSearch:mergeDebugNativeLibs NO-SOURCE
+> Task :features:globalSourceSearch:copyDebugJniLibsProjectOnly
+> Task :features:historyExplorer:mergeDebugJniLibFolders
+> Task :features:historyExplorer:mergeDebugNativeLibs NO-SOURCE
+> Task :features:historyExplorer:copyDebugJniLibsProjectOnly
+> Task :features:libraryExplorer:mergeDebugJniLibFolders
+> Task :features:libraryExplorer:mergeDebugNativeLibs NO-SOURCE
+> Task :features:libraryExplorer:copyDebugJniLibsProjectOnly
+> Task :features:reader:mergeDebugJniLibFolders
+> Task :features:reader:mergeDebugNativeLibs NO-SOURCE
+> Task :features:reader:copyDebugJniLibsProjectOnly
+> Task :features:settings:mergeDebugJniLibFolders
+> Task :features:settings:mergeDebugNativeLibs NO-SOURCE
+> Task :features:settings:copyDebugJniLibsProjectOnly
+> Task :features:sourceExplorer:mergeDebugJniLibFolders
+> Task :features:sourceExplorer:mergeDebugNativeLibs NO-SOURCE
+> Task :features:sourceExplorer:copyDebugJniLibsProjectOnly
+> Task :features:webview:mergeDebugJniLibFolders
+> Task :features:webview:mergeDebugNativeLibs NO-SOURCE
+> Task :features:webview:copyDebugJniLibsProjectOnly
+> Task :tooling:application_workers:mergeDebugJniLibFolders
+> Task :tooling:application_workers:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:application_workers:copyDebugJniLibsProjectOnly
+> Task :tooling:backup_create:mergeDebugJniLibFolders
+> Task :tooling:backup_create:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:backup_create:copyDebugJniLibsProjectOnly
+> Task :tooling:backup_restore:mergeDebugJniLibFolders
+> Task :tooling:backup_restore:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:backup_restore:copyDebugJniLibsProjectOnly
+> Task :tooling:epub_importer:mergeDebugJniLibFolders
+> Task :tooling:epub_importer:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:epub_importer:copyDebugJniLibsProjectOnly
+> Task :tooling:epub_parser:mergeDebugJniLibFolders
+> Task :tooling:epub_parser:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:epub_parser:copyDebugJniLibsProjectOnly
+> Task :tooling:extension_compat:mergeDebugJniLibFolders
+> Task :tooling:extension_compat:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:extension_compat:copyDebugJniLibsProjectOnly
+> Task :tooling:local_database:mergeDebugJniLibFolders
+> Task :tooling:local_database:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:local_database:copyDebugJniLibsProjectOnly
+> Task :tooling:local_source:mergeDebugJniLibFolders
+> Task :tooling:local_source:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:local_source:copyDebugJniLibsProjectOnly
+> Task :tooling:novel_migration:mergeDebugJniLibFolders
+> Task :tooling:novel_migration:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:novel_migration:copyDebugJniLibsProjectOnly
+> Task :tooling:text_to_speech:mergeDebugJniLibFolders
+> Task :tooling:text_to_speech:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:text_to_speech:copyDebugJniLibsProjectOnly
+> Task :tooling:text_translator:domain:mergeDebugJniLibFolders
+> Task :tooling:text_translator:domain:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:text_translator:domain:copyDebugJniLibsProjectOnly
+> Task :tooling:text_translator:translator_nop:mergeDebugJniLibFolders
+> Task :tooling:text_translator:translator_nop:mergeDebugNativeLibs NO-SOURCE
+> Task :tooling:text_translator:translator_nop:copyDebugJniLibsProjectOnly
+> Task :app:mergeDebugNativeLibs
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libonnxruntime.so, libonnxruntime4j_jni.so, libquickjs.so, libzstd-kmp.so. Run with --info option to learn more.
+
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:processDebugResources
+> Task :app:hiltJavaCompileDebug
+> Task :app:transformDebugClassesWithAsm
+> Task :app:dexBuilderDebug
+> Task :app:mergeProjectDexDebug
+> Task :app:packageDebug
+> Task :app:assembleDebug
+> Task :app:createDebugApkListingFileRedirect
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_8-1797297855418.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Dreamora/Dreamora/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.6.0/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 28s
+734 actionable tasks: 195 executed, 26 from cache, 513 up-to-date
+Configuration cache entry stored.
+```
