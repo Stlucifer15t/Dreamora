@@ -41,7 +41,7 @@ import javax.inject.Singleton
  * every install/toggle, and reloading dex classloaders each time is wasteful.
  */
 @Singleton
-internal class UsagiExtensionLoader @Inject constructor(
+class UsagiExtensionLoader @Inject constructor(
     private val networkClient: NetworkClient,
     @ApplicationContext private val context: Context,
 ) : CompatExtensionLoader {

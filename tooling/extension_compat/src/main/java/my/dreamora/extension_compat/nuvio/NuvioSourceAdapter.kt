@@ -189,9 +189,9 @@ internal class NuvioSourceAdapter(
         val quality = listOf("quality", "title", "name")
             .firstNotNullOfOrNull { key -> (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } }
             ?: ""
-        val headers = ((this["headers"] as? JsonObject)?.mapNotNull { (name, value) ->
+        val headers = ((this["headers"] as? JsonObject)?.entries?.mapNotNull { (name, value) ->
             (value as? JsonPrimitive)?.contentOrNull?.let { name to it }
-        } ?: emptyMap())
+        }?.toMap() ?: emptyMap<String, String>())
         val subtitles = ((this["subtitles"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val subUrl = (obj["url"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }

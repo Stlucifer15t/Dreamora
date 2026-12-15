@@ -32,7 +32,7 @@ import javax.inject.Singleton
  * unchanged, like the LNReader loader.
  */
 @Singleton
-internal class NuvioExtensionLoader @Inject constructor(
+class NuvioExtensionLoader @Inject constructor(
     private val networkClient: NetworkClient,
     @ApplicationContext private val context: Context,
 ) : CompatExtensionLoader {
